@@ -25,13 +25,15 @@ function navigationSection(href: string): string {
 export function SidebarNavWithBadges({
   role,
   onNavigate,
+  flashEnabled = false,
 }: {
   role: Role;
+  flashEnabled?: boolean;
   onNavigate?: () => void;
 }) {
   const { navBadges } = useNotificationSync();
 
-  return <SidebarNav role={role} badges={navBadges} onNavigate={onNavigate} />;
+  return <SidebarNav role={role} badges={navBadges} onNavigate={onNavigate} flashEnabled={flashEnabled} />;
 }
 
 /**
@@ -42,13 +44,15 @@ export function SidebarNav({
   role,
   badges = {},
   onNavigate,
+  flashEnabled = false,
 }: {
   role: Role;
+  flashEnabled?: boolean;
   badges?: NavBadgeMap;
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
-  const items = NAV_ITEMS[role];
+  const items = NAV_ITEMS[role].filter(item => flashEnabled || !item.href.includes("/flash-anzan"));
   const activeHref = getActiveHref(items, pathname);
   const [showGetAppHint, setShowGetAppHint] = useState(false);
 

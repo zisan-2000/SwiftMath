@@ -118,6 +118,7 @@ jobs:
           npm run test:class-performance:db
           npm run test:reports:db
           npm run test:homework-uploads:db
+          npm run test:flash-anzan:db
       - name: Test homework pages, photo uploads and native failure recovery
         run: npm run test:homework:production
       - uses: actions/upload-artifact@v4

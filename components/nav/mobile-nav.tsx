@@ -25,11 +25,13 @@ export function MobileNav({
   instituteName,
   instituteLogoUrl,
   showNavBadges = false,
+  flashEnabled = false,
 }: {
   role: Role;
   instituteName: string;
   instituteLogoUrl?: string | null;
   showNavBadges?: boolean;
+  flashEnabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const NavComponent = showNavBadges ? SidebarNavWithBadges : SidebarNav;
@@ -58,7 +60,7 @@ export function MobileNav({
           />
         </SheetHeader>
         <div className="flex-1 overflow-y-auto p-3">
-          <NavComponent role={role} onNavigate={() => setOpen(false)} />
+          <NavComponent role={role} flashEnabled={flashEnabled} onNavigate={() => setOpen(false)} />
         </div>
       </SheetContent>
     </Sheet>

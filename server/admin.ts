@@ -346,7 +346,7 @@ export async function deleteAdminGroup(
     await tx.$queryRaw`SELECT id FROM "group" WHERE id=${groupId} AND "instituteId"=${admin.instituteId} FOR UPDATE`;
     const group = await tx.group.findFirst({
       where: { id: groupId, instituteId: admin.instituteId },
-      select: { id: true, _count: { select: { students: true, classPerformances: true, homeworkOrigins: true, scheduledExams: true } } },
+      select: { id: true, _count: { select: { students: true, classPerformances: true, homeworkOrigins: true, scheduledExams: true, flashAssignments: true } } },
     });
     if (!group) return { ok: false, reason: "not-found" };
     if (Object.values(group._count).some(count => count > 0)) return { ok: false, reason: "not-empty" };

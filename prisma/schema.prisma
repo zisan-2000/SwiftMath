@@ -152,6 +152,9 @@ enum HomeworkSubmissionStatus {
 
 /// An institute is the top-level tenant. SEFT is the only active one in Phase 1.
 model Institute {
+  flashSets FlashAnzanSet[]
+  flashAssignments FlashAnzanAssignment[]
+  flashLevels FlashAnzanLevel[]
   id           String  @id @default(cuid())
   /// URL-safe identifier, e.g. "seft". Unique across the platform.
   slug         String  @unique
@@ -233,6 +236,11 @@ model CurriculumVersion {
 // ---------------------------------------------------------------------------
 
 model User {
+  flashSets FlashAnzanSet[] @relation("FlashCreator")
+  flashAssignments FlashAnzanAssignment[] @relation("FlashAssigner")
+  flashRecipients FlashAnzanAssignmentRecipient[]
+  flashProgress FlashAnzanProgress?
+  flashPromotions FlashAnzanPromotion[]
   id            String   @id @default(cuid())
   name          String
   email         String   @unique
@@ -410,6 +418,7 @@ model Verification {
 /// An institute's class. Teachers receive explicit many-to-many assignments;
 /// each student retains one current group.
 model Group {
+  flashAssignments FlashAnzanAssignment[]
   id   String @id @default(cuid())
   name String
 
@@ -1275,4 +1284,192 @@ model PushSubscription {
   @@index([userId])
   @@index([instituteId])
   @@map("push_subscription")
+}
+
+// Independent Flash Anzan domain. No relation to Level or PracticeSession.
+model FlashAnzanSet {
+  id String @id @default(cuid())
+  instituteId String
+  institute Institute @relation(fields: [instituteId], references: [id], onDelete: Restrict)
+  createdById String
+  createdBy User @relation("FlashCreator", fields: [createdById, instituteId], references: [id, instituteId], onDelete: Restrict)
+  name String
+  status String @default("DRAFT")
+  revision Int @default(1)
+  numberIntervalMs Int @default(1600)
+  answerDurationMs Int @default(10000)
+  questionGapMs Int @default(5000)
+  answerMode String @default("END")
+  soundEnabled Boolean @default(true)
+  questions FlashAnzanQuestion[]
+  assignments FlashAnzanAssignment[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([id, instituteId])
+  @@index([instituteId, createdById, status])
+  @@map("flash_anzan_set")
+}
+
+model FlashAnzanQuestion {
+  id String @id @default(cuid())
+  setId String
+  instituteId String
+  set FlashAnzanSet @relation(fields: [setId, instituteId], references: [id, instituteId], onDelete: Cascade)
+  position Int
+  terms Int[]
+  numberIntervalMs Int?
+  answerDurationMs Int?
+  questionGapMs Int?
+  @@unique([setId, position])
+  @@map("flash_anzan_question")
+}
+
+model FlashAnzanLevel {
+  id String @id @default(cuid())
+  instituteId String
+  institute Institute @relation(fields: [instituteId], references: [id], onDelete: Restrict)
+  name String
+  orderIndex Int
+  isActive Boolean @default(true)
+  minAccuracy Int @default(80)
+  requiredPasses Int @default(2)
+  consecutive Boolean @default(true)
+  minQuestions Int @default(2)
+  maxIntervalMs Int @default(2000)
+  requiresApproval Boolean @default(false)
+  assignments FlashAnzanAssignment[]
+  progress FlashAnzanProgress[]
+  promotionsFrom FlashAnzanPromotion[] @relation("FlashPromotionFrom")
+  promotionsTo FlashAnzanPromotion[] @relation("FlashPromotionTo")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([id, instituteId])
+  @@unique([instituteId, orderIndex])
+  @@map("flash_anzan_level")
+}
+
+model FlashAnzanAssignment {
+  id String @id @default(cuid())
+  instituteId String
+  institute Institute @relation(fields: [instituteId], references: [id], onDelete: Restrict)
+  setId String
+  set FlashAnzanSet @relation(fields: [setId, instituteId], references: [id, instituteId], onDelete: Restrict)
+  levelId String
+  level FlashAnzanLevel @relation(fields: [levelId, instituteId], references: [id, instituteId], onDelete: Restrict)
+  createdById String
+  requestId String @default(uuid())
+  createdBy User @relation("FlashAssigner", fields: [createdById, instituteId], references: [id, instituteId], onDelete: Restrict)
+  originGroupId String
+  originGroup Group @relation(fields: [originGroupId, instituteId], references: [id, instituteId], onDelete: Restrict)
+  targetType String
+  status String @default("ACTIVE")
+  snapshot Json
+  opensAt DateTime
+  dueAt DateTime?
+  attemptLimit Int @default(3)
+  recipients FlashAnzanAssignmentRecipient[]
+  createdAt DateTime @default(now())
+  @@unique([id, instituteId])
+  @@unique([createdById, requestId])
+  @@index([instituteId, originGroupId, status])
+  @@map("flash_anzan_assignment")
+}
+
+model FlashAnzanAssignmentRecipient {
+  id String @id @default(cuid())
+  instituteId String
+  assignmentId String
+  assignment FlashAnzanAssignment @relation(fields: [assignmentId, instituteId], references: [id, instituteId], onDelete: Restrict)
+  studentId String
+  student User @relation(fields: [studentId, instituteId], references: [id, instituteId], onDelete: Restrict)
+  attempts FlashAnzanAttempt[]
+  createdAt DateTime @default(now())
+  @@unique([assignmentId, studentId])
+  @@unique([id, instituteId])
+  @@index([instituteId, studentId])
+  @@map("flash_anzan_recipient")
+}
+
+model FlashAnzanAttempt {
+  id String @id @default(cuid())
+  instituteId String
+  recipientId String
+  recipient FlashAnzanAssignmentRecipient @relation(fields: [recipientId, instituteId], references: [id, instituteId], onDelete: Restrict)
+  attemptNumber Int
+  status String @default("IN_PROGRESS")
+  levelIdSnapshot String
+  ruleSnapshot Json
+  startedAt DateTime @default(now())
+  expiresAt DateTime
+  completedAt DateTime?
+  correctCount Int @default(0)
+  accuracy Float @default(0)
+  qualified Boolean @default(false)
+  answers FlashAnzanAnswer[]
+  promotion FlashAnzanPromotion?
+  @@unique([recipientId, attemptNumber])
+  @@unique([id, instituteId])
+  @@index([instituteId, status])
+  @@map("flash_anzan_attempt")
+}
+
+model FlashAnzanAnswer {
+  id String @id @default(cuid())
+  instituteId String
+  attemptId String
+  attempt FlashAnzanAttempt @relation(fields: [attemptId, instituteId], references: [id, instituteId], onDelete: Restrict)
+  position Int
+  studentAnswer Int?
+  correctAnswer Int
+  isCorrect Boolean @default(false)
+  lockedAt DateTime?
+  @@unique([attemptId, position])
+  @@map("flash_anzan_answer")
+}
+
+model FlashAnzanProgress {
+  studentId String @id
+  instituteId String
+  student User @relation(fields: [studentId, instituteId], references: [id, instituteId], onDelete: Restrict)
+  levelId String
+  level FlashAnzanLevel @relation(fields: [levelId, instituteId], references: [id, instituteId], onDelete: Restrict)
+  updatedAt DateTime @updatedAt
+  @@unique([studentId, instituteId])
+  @@map("flash_anzan_progress")
+}
+
+model FlashAnzanPromotion {
+  id String @id @default(cuid())
+  instituteId String
+  studentId String
+  student User @relation(fields: [studentId, instituteId], references: [id, instituteId], onDelete: Restrict)
+  fromLevelId String
+  fromLevel FlashAnzanLevel @relation("FlashPromotionFrom", fields: [fromLevelId, instituteId], references: [id, instituteId], onDelete: Restrict)
+  toLevelId String?
+  toLevel FlashAnzanLevel? @relation("FlashPromotionTo", fields: [toLevelId, instituteId], references: [id, instituteId], onDelete: Restrict)
+  fromName String
+  toName String?
+  attemptId String @unique
+  attempt FlashAnzanAttempt @relation(fields: [attemptId, instituteId], references: [id, instituteId], onDelete: Restrict)
+  status String
+  approvedById String?
+  approvedAt DateTime?
+  createdAt DateTime @default(now())
+  @@unique([studentId, fromLevelId])
+  @@unique([attemptId, instituteId])
+  @@index([instituteId, status])
+  @@map("flash_anzan_promotion")
+}
+
+// Append-only application audit; migration prevents UPDATE/DELETE.
+model FlashAnzanEvent {
+  id String @id @default(cuid())
+  instituteId String
+  actorId String
+  kind String
+  targetId String
+  details Json
+  createdAt DateTime @default(now())
+  @@index([instituteId, createdAt])
+  @@map("flash_anzan_event")
 }

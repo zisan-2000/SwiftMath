@@ -37,6 +37,7 @@ export const NAV_ITEMS: Record<Role, NavItem[]> = {
     { href: "/super/notifications", label: "Notifications", icon: Bell },
   ],
   ADMIN: [
+    { href: "/admin/flash-anzan", label: "Flash Anzan", icon: Brain },
     { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
     { href: "/admin/teachers", label: "Teachers", icon: Users },
     { href: "/admin/students", label: "Students", icon: GraduationCap },
@@ -53,6 +54,7 @@ export const NAV_ITEMS: Record<Role, NavItem[]> = {
     { href: "/admin/settings", label: "Settings", icon: Settings },
   ],
   TEACHER: [
+    { href: "/teacher/flash-anzan", label: "Flash Anzan", icon: Brain },
     { href: "/teacher", label: "Dashboard", icon: LayoutDashboard },
     { href: "/teacher/students", label: "Students", icon: GraduationCap },
     { href: "/teacher/exams", label: "Exams", icon: ClipboardCheck },
@@ -64,6 +66,7 @@ export const NAV_ITEMS: Record<Role, NavItem[]> = {
     { href: "/teacher/reports", label: "Reports", icon: ScrollText },
   ],
   STUDENT: [
+    { href: "/student/flash-anzan", label: "Flash Anzan", icon: Brain },
     { href: "/student", label: "Home", icon: Home },
     { href: "/student/practice", label: "Practice", icon: Brain },
     { href: "/student/homework", label: "Homework", icon: BookMarked },

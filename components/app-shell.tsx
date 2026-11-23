@@ -2,6 +2,9 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { ArrowUpRight, CircleHelp, PanelsTopLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { flashAnzanEnabled } from "@/server/flash-anzan-flag";
+import { can } from "@/server/permissions";
+import { PERMISSIONS, FLASH_STAFF_PERMISSIONS } from "@/lib/permissions";
 
 import type { Role } from "@/lib/generated/prisma/enums";
 import { roleHasNotificationInbox } from "@/lib/notifications";
@@ -51,6 +54,7 @@ export async function AppShell({
   children,
 }: AppShellProps) {
   const showNotificationSync = roleHasNotificationInbox(user.role);
+  const showFlash = flashAnzanEnabled() && user.role !== "SUPER_ADMIN" && (await Promise.all((user.role === "STUDENT" ? [PERMISSIONS.FLASH_SUBMIT] : FLASH_STAFF_PERMISSIONS).map(permission=>can(user,permission)))).some(Boolean);
   const notificationInitial = showNotificationSync
     ? await getNotificationSummaryPayload(user)
     : null;
@@ -81,7 +85,7 @@ export async function AppShell({
           />
         </div>
         <div className="flex-1 overflow-y-auto px-3 pb-5">
-          <NavComponent role={user.role} />
+          <NavComponent role={user.role} flashEnabled={showFlash} />
         </div>
         <div className="mx-4 mb-5 border-t border-border pt-4">
           <Link
@@ -105,6 +109,7 @@ export async function AppShell({
             instituteName={instituteName}
             instituteLogoUrl={instituteLogoUrl}
             showNavBadges={showNotificationSync}
+            flashEnabled={showFlash}
           />
           <div className="min-w-0 flex-1 lg:hidden">
             <Brand
@@ -163,9 +168,10 @@ export async function AppShell({
                   </p>
                 )}
               </div>
-              {actions && (
+              {(actions || (dashboard && showFlash)) && (
                 <div className="flex shrink-0 items-center gap-2">
                   {actions}
+                  {dashboard && showFlash && <Link className="rounded-xl border border-primary/20 bg-primary/10 px-4 py-2 text-sm font-medium text-primary" href={`/${user.role.toLowerCase()}/flash-anzan`}>Open Flash Anzan →</Link>}
                 </div>
               )}
             </div>

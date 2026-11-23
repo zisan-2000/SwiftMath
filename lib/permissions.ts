@@ -1,6 +1,13 @@
 import { Role } from "@/lib/generated/prisma/enums";
 
 export const PERMISSIONS = {
+  FLASH_MANAGE: "flash_anzan:manage",
+  FLASH_ASSIGN: "flash_anzan:assign",
+  FLASH_PRESENT: "flash_anzan:present",
+  FLASH_REPORT: "flash_anzan:report",
+  FLASH_LEVEL_MANAGE: "flash_anzan:level_manage",
+  FLASH_START: "flash_anzan:start",
+  FLASH_SUBMIT: "flash_anzan:submit",
   TEACHER_CREATE: "teacher:create",
   TEACHER_DISABLE: "teacher:disable",
   TEACHER_RESET_PASSWORD: "teacher:reset_password",
@@ -52,6 +59,7 @@ export const PERMISSIONS = {
 } as const;
 
 export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
+export const FLASH_STAFF_PERMISSIONS = [PERMISSIONS.FLASH_MANAGE, PERMISSIONS.FLASH_ASSIGN, PERMISSIONS.FLASH_PRESENT, PERMISSIONS.FLASH_REPORT, PERMISSIONS.FLASH_LEVEL_MANAGE] as const;
 
 export type PermissionScope = "institute" | "platform";
 
@@ -64,6 +72,13 @@ export interface PermissionMetadata {
 }
 
 export const PERMISSION_METADATA = {
+  [PERMISSIONS.FLASH_MANAGE]: { label: "Manage Flash Anzan sets", description: "Create and publish independent Flash Anzan sets.", domain: "Flash Anzan", scope: "institute", assignableTo: [Role.ADMIN, Role.TEACHER] },
+  [PERMISSIONS.FLASH_ASSIGN]: { label: "Assign Flash Anzan", description: "Assign published sets to authorized groups or students.", domain: "Flash Anzan", scope: "institute", assignableTo: [Role.ADMIN, Role.TEACHER] },
+  [PERMISSIONS.FLASH_PRESENT]: { label: "Present Flash Anzan", description: "Play classroom presentations without student attempts.", domain: "Flash Anzan", scope: "institute", assignableTo: [Role.ADMIN, Role.TEACHER] },
+  [PERMISSIONS.FLASH_REPORT]: { label: "View Flash Anzan results", description: "View authorized assignment results and independent progress.", domain: "Flash Anzan", scope: "institute", assignableTo: [Role.ADMIN, Role.TEACHER] },
+  [PERMISSIONS.FLASH_LEVEL_MANAGE]: { label: "Manage Flash Anzan levels", description: "Configure independent progression and approve eligible promotions.", domain: "Flash Anzan", scope: "institute", assignableTo: [Role.ADMIN, Role.TEACHER] },
+  [PERMISSIONS.FLASH_START]: { label: "Start Flash Anzan", description: "Start your assigned Flash Anzan attempts.", domain: "Flash Anzan", scope: "institute", assignableTo: [Role.STUDENT] },
+  [PERMISSIONS.FLASH_SUBMIT]: { label: "Submit Flash Anzan", description: "Lock your own answers and view your Flash Anzan history.", domain: "Flash Anzan", scope: "institute", assignableTo: [Role.STUDENT] },
   [PERMISSIONS.REPORT_VIEW]: {
     label: "View reports",
     description: "Build filtered class, homework, exam and practice reports.",
@@ -372,6 +387,8 @@ export function permissionsByScope(scope: PermissionScope): Permission[] {
  * students, they do not practise or sit exams themselves (see G6).
  */
 export const STUDENT_SELF_SERVICE_PERMISSIONS = [
+  PERMISSIONS.FLASH_START,
+  PERMISSIONS.FLASH_SUBMIT,
   PERMISSIONS.STUDENT_PRACTICE_START,
   PERMISSIONS.STUDENT_PRACTICE_SUBMIT,
   PERMISSIONS.STUDENT_EXAM_START,
@@ -393,6 +410,11 @@ export function getRoleDefaultPermissions(role: Role): Set<Permission> {
     }
     case Role.TEACHER:
       return new Set([
+        PERMISSIONS.FLASH_MANAGE,
+        PERMISSIONS.FLASH_ASSIGN,
+        PERMISSIONS.FLASH_PRESENT,
+        PERMISSIONS.FLASH_REPORT,
+        PERMISSIONS.FLASH_LEVEL_MANAGE,
         PERMISSIONS.GROUP_MANAGE,
         PERMISSIONS.GROUP_QUESTION_OVERRIDE,
         PERMISSIONS.CLASS_PERFORMANCE_MANAGE,

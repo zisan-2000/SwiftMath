@@ -10,6 +10,8 @@
     "lint": "eslint",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:flash-anzan:db": "node scripts/test-class-performance-db.mjs server/flash-anzan.integration.test.ts",
+    "test:flash-anzan:http": "node scripts/test-flash-anzan-http.mjs",
     "test:class-performance:db": "node scripts/test-class-performance-db.mjs",
     "test:reports:db": "node scripts/test-class-performance-db.mjs server/reports.integration.test.ts",
     "test:group-assignments:db": "node scripts/test-class-performance-db.mjs server/group-assignments.integration.test.ts",

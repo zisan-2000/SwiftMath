@@ -14,7 +14,8 @@ export function secureRuntimeCaching(
         sameOrigin &&
         (pathname.startsWith("/api/") ||
           pathname.startsWith("/_next/data/") ||
-          pathname === "/student/homework"),
+          pathname === "/student/homework" ||
+          /^\/(student|teacher|admin)\/flash-anzan(?:\/|$)/.test(pathname)),
       handler: new NetworkOnly(),
     },
     ...baseCache,
