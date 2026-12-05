@@ -1,21 +1,15 @@
-import {
-  AbacusIllustration,
-  LearningJourney,
-  WeeklyPracticeBeads,
-} from "./learning-journey";
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { ArrowUpRight, BookMarked, Flame, Play, Trophy } from "lucide-react";
+import { BookMarked, CalendarDays, Flame, Trophy } from "lucide-react";
 import type { InstitutePracticeAnalytics } from "@/server/analytics";
 import type { StudentGamificationSummary } from "@/server/student-gamification";
+import type { DashboardHomeworkItem } from "@/server/student-dashboard-homework";
 import type { StudentClassPerformanceHistory } from "@/components/class-performance-history";
 import { StudentBadgesPanel } from "@/components/student/student-badges-panel";
-import {
-  DashboardLink,
-  DashboardMetric,
-  DashboardNotice,
-  DashboardSection,
-} from "./dashboard-primitives";
+import { MathArtwork } from "@/components/student/v4/illustrations";
+import { VBadge } from "@/components/student/v4/primitives";
+import { LearningJourney } from "./learning-journey";
+import "./student-dashboard.css";
 
 export interface StudentDashboardProps {
   studentName: string;
@@ -27,81 +21,174 @@ export interface StudentDashboardProps {
   rank: { rank: number | null; totalQualified: number };
   classPerformance: StudentClassPerformanceHistory;
   nextAction: ReactNode;
-  upcomingHomework?: { title: string; due: string } | null;
+  practiceLocked?: boolean;
+  actionError?: string | null;
+  homework?: DashboardHomeworkItem[];
 }
 
-function StudentPracticeActivity({
-  days,
-}: {
-  days: StudentDashboardProps["practice"]["daily"];
-}) {
-  const peak = Math.max(1, ...days.map((day) => day.sessions));
+function PracticeActivity({ days, streakDays }: { days: InstitutePracticeAnalytics["daily"]; streakDays: number }) {
+  const peak = Math.max(1, ...days.map(({ sessions }) => sessions));
+  const activeDays = days.filter(({ sessions }) => sessions > 0).length;
+
   return (
-    <figure
-      className="sv-practice-activity"
-      aria-labelledby="practice-activity-title"
-    >
-      <figcaption>
-        <h2 id="practice-activity-title">Practice activity</h2>
-        <p>Finished timed sessions over the last 7 days</p>
+    <figure className="atelier-activity" aria-labelledby="atelier-activity-heading">
+      <figcaption className="atelier-section-head">
+        <div>
+          <h2 id="atelier-activity-heading">Practice activity</h2>
+          <p>Last 7 days · Standard practice</p>
+        </div>
+        {activeDays > 0 && (
+          <span className="atelier-activity-total"><strong>{activeDays}</strong> active {activeDays === 1 ? "day" : "days"}</span>
+        )}
       </figcaption>
-      <div className="sv-activity-legend" aria-hidden="true">
-        <span>Finished</span>
-        <span>Passed</span>
-      </div>
-      <ul className="sv-activity-bars">
-        {days.map((day) => (
-          <li key={day.date}>
-            <span className="sr-only">
-              {day.label}: {day.sessions} finished, {day.passed} passed.
-            </span>
-            <div className="sv-activity-day" aria-hidden="true">
-              <strong>{day.sessions}</strong>
-              <div className="sv-activity-track">
-                <span style={{ height: `${(day.sessions / peak) * 100}%` }} />
-                <span style={{ height: `${(day.passed / peak) * 100}%` }} />
-              </div>
-              <small>{day.label}</small>
-            </div>
-          </li>
-        ))}
-      </ul>
+      {streakDays > 0 && (
+        <span className="atelier-streak"><Flame size={17} aria-hidden="true" />{streakDays}-day practice streak</span>
+      )}
+      {activeDays > 0 ? (
+        <>
+          <div className="atelier-activity-legend" aria-hidden="true"><span>Finished</span><span>Passed</span></div>
+          <div className="atelier-plot">
+            <div className="atelier-plot-scale" aria-hidden="true"><span>{peak}</span><span>0</span></div>
+            <ul className="atelier-plot-days">
+              {days.map(({ date, label, sessions, passed }) => (
+                <li key={date}>
+                  <span className="sr-only">{label}: {sessions} finished, {passed} passed.</span>
+                  <div aria-hidden="true" className="atelier-day-bar">
+                    <span style={{ height: `${(sessions / peak) * 100}%` }}>
+                      <i style={{ height: `${sessions ? (passed / sessions) * 100 : 0}%` }} />
+                    </span>
+                  </div>
+                  <span className="atelier-day-label" aria-hidden="true">{label}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <details className="atelier-dash-disclosure atelier-daily-disclosure">
+            <summary>Daily counts</summary>
+            <ul>
+              {days.map(({ date, label, sessions, passed }) => (
+                <li key={date}><span>{label}</span><span>{sessions} finished · {passed} passed</span></li>
+              ))}
+            </ul>
+          </details>
+        </>
+      ) : (
+        <p className="atelier-empty-copy">Finish a standard practice set to see your daily activity here.</p>
+      )}
     </figure>
   );
 }
 
-function AcademicRecords({
-  rows,
-}: {
-  rows: StudentClassPerformanceHistory["rows"];
-}) {
+function HomeworkRow({ item }: { item: DashboardHomeworkItem }) {
   return (
-    <div>
+    <li className="atelier-deadline-row">
+      <span className="atelier-deadline-icon"><BookMarked size={18} aria-hidden="true" /></span>
+      <div>
+        <strong>{item.title}</strong>
+        {item.timing && (
+          <p>{item.timing.label} <time dateTime={item.timing.iso}>{item.timing.text}</time></p>
+        )}
+      </div>
+      <VBadge tone={item.tone}>{item.status}</VBadge>
+    </li>
+  );
+}
+
+function HomeworkSummary({ items }: { items: DashboardHomeworkItem[] }) {
+  return (
+    <section className="atelier-deadlines" aria-labelledby="atelier-deadlines-heading">
+      <header className="atelier-section-head">
+        <h2 id="atelier-deadlines-heading"><CalendarDays size={18} aria-hidden="true" /> Homework</h2>
+        <Link className="atelier-dashboard-link" href="/student/homework">Open homework</Link>
+      </header>
+      {items.length > 0 ? (
+        <>
+          <ul>{items.slice(0, 2).map((item) => <HomeworkRow key={item.id} item={item} />)}</ul>
+          {items.length > 2 && (
+            <details className="atelier-dash-disclosure">
+              <summary>More assignments</summary>
+              <ul>{items.slice(2).map((item) => <HomeworkRow key={item.id} item={item} />)}</ul>
+            </details>
+          )}
+        </>
+      ) : (
+        <p className="atelier-empty-copy">Check Homework for assignments, deadlines and teacher feedback.</p>
+      )}
+    </section>
+  );
+}
+
+function PracticeSummary({ practice, rank }: Pick<StudentDashboardProps, "practice" | "rank">) {
+  return (
+    <section className="atelier-practice-summary" aria-labelledby="atelier-performance-heading">
+      <header className="atelier-section-head">
+        <div><h2 id="atelier-performance-heading">Practice performance</h2><p>Last 7 days · Standard practice</p></div>
+      </header>
+      <div className="atelier-accuracy">
+        <strong>{practice.totalSessions ? `${practice.avgAccuracy}%` : "—"}</strong>
+        <span>Average accuracy</span>
+      </div>
+      <dl className="atelier-practice-facts">
+        <div><dt>Finished attempts</dt><dd>{practice.totalSessions}</dd></div>
+        <div><dt>Passed attempts</dt><dd>{practice.passedSessions}</dd></div>
+        <div><dt>Pass rate</dt><dd>{practice.totalSessions ? `${practice.passRate}%` : "—"}</dd></div>
+      </dl>
+      <div className="atelier-rank-note">
+        <Trophy size={18} aria-hidden="true" />
+        <div>
+          <strong>{rank.rank == null ? "Not ranked yet" : `#${rank.rank} institute rank`}</strong>
+          <p>{rank.rank == null
+            ? "Qualifying timed attempts must have 100% accuracy and pass on time."
+            : `Of ${rank.totalQualified} qualified learners · all time`}</p>
+          <Link className="atelier-dashboard-link" href="/student/ranking">Practice ranking</Link>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function AcademicRecords({ rows }: { rows: StudentClassPerformanceHistory["rows"] }) {
+  return (
+    <ul className="atelier-class-records">
       {rows.map((row) => (
-        <article
-          className="student-class-row"
-          key={`${row.date}:${row.groupName}`}
-        >
-          <div className="min-w-0">
-            <p className="text-sm font-medium">{row.label}</p>
-            <p className="dashboard-caption break-words">
-              {row.groupName} ·{" "}
-              {row.status === "ABSENT" ? "Absent · counted as zero" : "Present"}
-            </p>
+        <li key={`${row.date}:${row.groupName}`}>
+          <div>
+            <strong>{row.label}</strong>
+            <p>{row.groupName} · {row.status === "ABSENT" ? "Absent · counted as zero" : "Present"}</p>
           </div>
-          <div className="text-right">
-            <strong className="block text-sm font-semibold tabular-nums">
-              {row.mark}
-              <span className="font-normal text-muted-foreground">
-                {" "}
-                / {row.maximumMark}
-              </span>
-            </strong>
-            <span className="dashboard-caption">{row.percentage}%</span>
+          <div className="atelier-class-mark">
+            <strong>{row.mark} / {row.maximumMark}</strong>
+            <span>{row.percentage}%</span>
           </div>
-        </article>
+        </li>
       ))}
-    </div>
+    </ul>
+  );
+}
+
+function ClassroomSummary({ history }: { history: StudentClassPerformanceHistory }) {
+  return (
+    <section className="atelier-classroom" aria-labelledby="atelier-class-heading">
+      <header className="atelier-section-head">
+        <div><h2 id="atelier-class-heading">Classroom performance</h2><p>Teacher-recorded marks and attendance</p></div>
+      </header>
+      <dl className="atelier-class-totals">
+        <div><dt>Overall performance</dt><dd>{history.classCount ? `${history.overallPercentage}%` : "—"}</dd></div>
+        <div><dt>Recorded classes</dt><dd>{history.classCount}</dd></div>
+        <div><dt>Absences</dt><dd>{history.absentCount}</dd></div>
+      </dl>
+      {history.rows.length > 0 ? (
+        <>
+          <AcademicRecords rows={history.rows.slice(0, 3)} />
+          {history.rows.length > 3 && (
+            <details className="atelier-dash-disclosure">
+              <summary>View all {history.rows.length} class records</summary>
+              <AcademicRecords rows={history.rows.slice(3)} />
+            </details>
+          )}
+        </>
+      ) : <p className="atelier-empty-copy">Class marks and attendance will appear here once your teacher records them.</p>}
+    </section>
   );
 }
 
@@ -115,163 +202,42 @@ export function StudentDashboard({
   rank,
   classPerformance,
   nextAction,
-  upcomingHomework,
+  practiceLocked = false,
+  actionError,
+  homework = [],
 }: StudentDashboardProps) {
+  const firstName = studentName.trim().split(/\s+/)[0] || studentName;
   return (
-    <div className="dashboard-page student-dashboard" data-dashboard="student">
-      <section className="sv-journey-hero" aria-labelledby="sv-welcome">
-        <div className="sv-hero-welcome">
-          <h2 id="sv-welcome">
-            Welcome, {studentName.trim().split(/\s+/)[0] || studentName}.
-          </h2>
-          <dl className="sv-inline-facts">
-            <div>
-              <dt>Academic level</dt>
-              <dd>{academicLevel ?? "Not assigned"}</dd>
-            </div>
-            <div>
-              <dt>Your group</dt>
-              <dd>{groupName ?? "Not assigned"}</dd>
-            </div>
+    <div className="atelier-dashboard" data-dashboard="student">
+      <section className="atelier-welcome" aria-labelledby="atelier-welcome-heading">
+        <div className="atelier-welcome-content">
+          <h2 id="atelier-welcome-heading" title={studentName}>Welcome, {firstName}.</h2>
+          <div id="pending-exam" className="atelier-next-action">
+            {actionError && <p className="atelier-action-error" role="alert">{actionError}</p>}
+            {nextAction}
+          </div>
+          <dl className="atelier-learning-identity">
+            <div><dt>Academic level</dt><dd>{academicLevel ?? "Not assigned"}</dd></div>
+            <div><dt>Practice sub-level</dt><dd>{currentLevel ?? "Not assigned"}</dd></div>
+            <div><dt>Group</dt><dd>{groupName ?? "Not assigned"}</dd></div>
           </dl>
-            <div id="pending-exam" className="sv-next-action scroll-mt-24">{nextAction}</div>
         </div>
-        <div className="sv-hero-art">
-          <AbacusIllustration />
-          <p>
-            <Flame size={18} aria-hidden="true" />{" "}
-            <strong>{gamification.streakDays}</strong> day streak
-          </p>
+        <div className="atelier-welcome-art">
+          <MathArtwork artwork="studio" />
+          {gamification.earnedBadgeCount > 0 && (
+            <a className="atelier-dashboard-link atelier-earned-link" href="#atelier-achievements">
+              <Trophy size={16} aria-hidden="true" />{gamification.earnedBadgeCount} {gamification.earnedBadgeCount === 1 ? "badge" : "badges"} earned
+            </a>
+          )}
         </div>
       </section>
-
-      <div className="sv-home-track">
-        <LearningJourney currentLevel={currentLevel} stats={gamification} />
-        <section
-          className="sv-homework-note"
-          aria-labelledby="sv-homework-note"
-        >
-          <BookMarked aria-hidden="true" />
-          <h2 id="sv-homework-note">Homework</h2>
-          {upcomingHomework ? (
-            <>
-              <strong>{upcomingHomework.title}</strong>
-              <p>Due {upcomingHomework.due}</p>
-            </>
-          ) : (
-            <p>Open your assignments to see deadlines and teacher feedback.</p>
-          )}
-          <Link href="/student/homework">
-            Open homework <ArrowUpRight size={16} aria-hidden="true" />
-          </Link>
-        </section>
+      <HomeworkSummary items={homework} />
+      <LearningJourney currentLevel={currentLevel} stats={gamification} locked={practiceLocked} />
+      <div className="atelier-dashboard-insights">
+        <PracticeActivity days={practice.daily} streakDays={gamification.streakDays} />
+        <PracticeSummary practice={practice} rank={rank} />
       </div>
-
-      <div className="sv-home-rhythm">
-        <WeeklyPracticeBeads stats={gamification} days={practice.daily} />
-        {practice.totalSessions > 0 ? (
-          <StudentPracticeActivity days={practice.daily} />
-        ) : (
-          <DashboardNotice title="A fresh start for your practice" icon={Play}>
-            Finish a timed practice to see your activity here.
-          </DashboardNotice>
-        )}
-      </div>
-
-      <DashboardSection
-        eyebrow="Real effort. Real results."
-        title="Your practice highlights"
-        description="Finished timed practice · last 7 days"
-        action={
-          <DashboardLink href="/student/ranking">
-            Practice ranking
-          </DashboardLink>
-        }
-      >
-        <div className="dashboard-metric-strip">
-          <DashboardMetric
-            label="Practice sessions"
-            value={practice.totalSessions}
-            detail={`${practice.passedSessions} passed attempts`}
-            icon={Play}
-          />
-          <DashboardMetric
-            label="Pass rate"
-            value={practice.totalSessions ? `${practice.passRate}%` : "—"}
-            detail="Passed / finished attempts"
-          />
-          <DashboardMetric
-            label="Average accuracy"
-            value={practice.totalSessions ? `${practice.avgAccuracy}%` : "—"}
-            detail="Across finished attempts"
-          />
-          <DashboardMetric
-            label="Institute rank"
-            value={
-              rank.rank == null ? (
-                <span className="dashboard-value-text">Not ranked yet</span>
-              ) : (
-                `#${rank.rank}`
-              )
-            }
-            detail={
-              rank.rank == null
-                ? "100% accuracy on every timed attempt and on-time passes are required"
-                : `Of ${rank.totalQualified} qualified learners · all time`
-            }
-            icon={Trophy}
-          />
-        </div>
-      </DashboardSection>
-
-      <DashboardSection
-        eyebrow="Learning beyond practice"
-        title="Your class performance"
-        description="Teacher-entered marks. Always separate from practice and exam ranking."
-      >
-        <div className="dashboard-panel">
-          <div className="student-academic-summary">
-            <div>
-              <p className="dashboard-caption">Recorded classes</p>
-              <strong>{classPerformance.classCount}</strong>
-            </div>
-            <div>
-              <p className="dashboard-caption">Performance</p>
-              <strong>
-                {classPerformance.classCount
-                  ? `${classPerformance.overallPercentage}%`
-                  : "—"}
-              </strong>
-            </div>
-            <div>
-              <p className="dashboard-caption">Absent</p>
-              <strong>{classPerformance.absentCount}</strong>
-            </div>
-          </div>
-          {classPerformance.rows.length ? (
-            <>
-              <AcademicRecords rows={classPerformance.rows.slice(0, 4)} />
-              {classPerformance.rows.length > 4 && (
-                <details className="mt-4 rounded-lg border border-border px-4">
-                  <summary className="cursor-pointer py-3 text-sm font-medium text-primary focus-visible:outline-2 focus-visible:outline-ring">
-                    View all {classPerformance.rows.length} class records
-                  </summary>
-                  <AcademicRecords rows={classPerformance.rows.slice(4)} />
-                </details>
-              )}
-            </>
-          ) : (
-            <DashboardNotice
-              title="Your classroom story starts soon"
-              icon={BookMarked}
-            >
-              When your teacher records class marks, your date-wise performance
-              and attendance will appear here.
-            </DashboardNotice>
-          )}
-        </div>
-      </DashboardSection>
-
+      <ClassroomSummary history={classPerformance} />
       <StudentBadgesPanel badges={gamification.badges} stats={gamification} />
     </div>
   );

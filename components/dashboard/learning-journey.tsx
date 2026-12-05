@@ -1,174 +1,61 @@
-import { Check, Flag, Layers, Sparkles, Star } from "lucide-react";
+import Link from "next/link";
+import { Check, Flag, Layers, LockKeyhole, Star } from "lucide-react";
 import type { StudentGamificationSummary } from "@/server/student-gamification";
 import type { DailySessionCount } from "@/lib/analytics";
-import { DashboardLink, DashboardProgress } from "./dashboard-primitives";
-
-/** Decorative abacus, not a visualization of a score or invented progress. */
-export function AbacusIllustration() {
-  return (
-    <svg
-      className="student-abacus-art"
-      viewBox="0 0 280 210"
-      fill="none"
-      aria-hidden="true"
-    >
-      <path
-        d="m53 165 135 20 60-49-133-17z"
-        fill="currentColor"
-        opacity=".08"
-      />
-      <g transform="translate(42 16) rotate(9 100 85)">
-        <rect
-          x="12"
-          y="20"
-          width="190"
-          height="140"
-          rx="18"
-          fill="var(--card)"
-          stroke="currentColor"
-          strokeWidth="3"
-        />
-        <rect
-          x="25"
-          y="34"
-          width="164"
-          height="111"
-          rx="8"
-          fill="var(--primary)"
-          opacity=".07"
-        />
-        {[48, 87, 126, 165].map((x, i) => (
-          <g key={x}>
-            <path
-              d={`M${x} 39v101`}
-              stroke="currentColor"
-              opacity=".35"
-              strokeWidth="3"
-            />
-            <rect
-              x={x - 12}
-              y={i % 2 ? 45 : 58}
-              width="24"
-              height="15"
-              rx="7.5"
-              fill={i % 2 ? "var(--primary)" : "#d5ac66"}
-            />
-            {[0, 1, 2].map((j) => (
-              <rect
-                key={j}
-                x={x - 12}
-                y={82 + j * 18}
-                width="24"
-                height="14"
-                rx="7"
-                fill="var(--primary)"
-                opacity={0.9 - j * 0.15}
-              />
-            ))}
-          </g>
-        ))}
-        <path d="M25 78h164" stroke="currentColor" strokeWidth="4" />
-      </g>
-      <path
-        d="m218 36 5 9 10 2-7 7 1 10-9-4-9 4 2-10-7-7 10-2z"
-        fill="#d5ac66"
-      />
-      <path
-        d="M20 112v14m-7-7h14M236 154v10m-5-5h10"
-        stroke="currentColor"
-        strokeWidth="2"
-        opacity=".6"
-      />
-      <circle cx="36" cy="48" r="4" stroke="currentColor" opacity=".5" />
-      <path
-        d="M220 86q31 12 12 42"
-        stroke="currentColor"
-        strokeDasharray="3 5"
-        opacity=".4"
-      />
-    </svg>
-  );
-}
+import { DashboardProgress } from "./dashboard-primitives";
 
 export function LearningJourney({
   currentLevel,
   stats,
+  locked = false,
 }: {
   currentLevel: string | null;
   stats: StudentGamificationSummary;
+  locked?: boolean;
 }) {
   const goal = stats.badges.find((badge) => !badge.earned);
   const milestones = [
     {
       label: stats.passedCount ? "First pass, earned" : "Your first pass",
-      detail: stats.passedCount
-        ? `${stats.passedCount} timed practices passed so far`
-        : "Pass a timed practice to begin",
+      detail: stats.passedCount ? `${stats.passedCount} standard practices passed` : "Pass a standard practice set",
+      caption: "Milestone",
       state: stats.passedCount ? "earned" : "waiting",
       Icon: stats.passedCount ? Check : Flag,
     },
     {
       label: currentLevel ?? "No sub-level assigned yet",
-      detail: currentLevel
-        ? "Current practice / exam sub-level"
-        : "Your teacher chooses your starting point",
-      state: currentLevel ? "current" : "waiting",
-      Icon: Layers,
+      detail: locked ? "See the requirements in Practice" : currentLevel ? "Current practice sub-level" : "Your teacher chooses your starting point",
+      caption: locked ? "Locked" : currentLevel ? "You are here" : "Starting point",
+      state: locked || !currentLevel ? "waiting" : "current",
+      Icon: locked ? LockKeyhole : Layers,
     },
     {
-      label: goal ? `Next: ${goal.label}` : "Your collection is complete",
+      label: goal?.label ?? "Collection complete",
       detail: goal?.description ?? "All current achievement badges earned",
+      caption: "Next milestone",
       state: goal ? "next" : "earned",
       Icon: goal ? Flag : Star,
     },
   ];
   return (
-    <section className="learning-map" aria-labelledby="learning-path-title">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 id="learning-path-title">Your learning path</h2>
-        </div>
-        <DashboardLink href="/student/practice">Practice space</DashboardLink>
-      </div>
-      <div className="milestone-map">
-        <svg viewBox="0 0 600 90" preserveAspectRatio="none" aria-hidden="true">
-          <path
-            d="M60 45C160-16 215 108 300 45S445-16 540 45"
-            fill="none"
-            stroke="var(--border)"
-            strokeWidth="2"
-            strokeDasharray="5 7"
-          />
-        </svg>
-        <ol>
-          {milestones.map(({ label, detail, state, Icon }, index) => (
-            <li key={index} data-state={state}>
-              <span className="milestone-marker">
-                <Icon className="size-5" aria-hidden="true" />
-              </span>
-              <small>
-                {index === 0
-                  ? "Milestone"
-                  : index === 1
-                    ? "You are here"
-                    : "Next goal"}
-              </small>
+    <section className="atelier-journey" aria-labelledby="learning-path-title">
+      <header className="atelier-section-head">
+        <h2 id="learning-path-title">Your learning path</h2>
+        <Link className="atelier-dashboard-link" href="/student/practice">Practice space</Link>
+      </header>
+      <ol className="atelier-milestones">
+        {milestones.map(({ label, detail, caption, state, Icon }) => (
+          <li key={caption} data-state={state}>
+            <span className="atelier-milestone-symbol"><Icon size={18} aria-hidden="true" /></span>
+            <div>
+              <span className="atelier-milestone-caption">{caption}</span>
               <h3>{label}</h3>
               <p>{detail}</p>
-            </li>
-          ))}
-        </ol>
-      </div>
-      <div className="learning-map-note">
-        <Sparkles className="size-4 shrink-0" aria-hidden="true" />
-        <p>
-          {stats.leveledUpCount > 0
-            ? `${stats.leveledUpCount} practice advances recorded. `
-            : ""}
-          Academic level changes are always set by your teacher. Practice and
-          exam progress stay separate from class marks.
-        </p>
-      </div>
+            </div>
+          </li>
+        ))}
+      </ol>
+      <p className="atelier-academic-note">Academic level changes are always set by your teacher.</p>
     </section>
   );
 }

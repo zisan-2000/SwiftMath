@@ -11,10 +11,8 @@ import type {
   StudentBadge,
   StudentGamificationStats,
 } from "@/lib/student-gamification";
-import {
-  DashboardProgress,
-  DashboardSection,
-} from "@/components/dashboard/dashboard-primitives";
+import { DashboardProgress } from "@/components/dashboard/dashboard-primitives";
+import { MathArtwork } from "@/components/student/v4/illustrations";
 const BADGE_ICONS: Record<StudentBadge["id"], LucideIcon> = {
   "first-pass": Medal,
   "level-up": Trophy,
@@ -40,49 +38,47 @@ export function StudentBadgesPanel({
       }
     : null;
   return (
-    <DashboardSection
-      eyebrow="Effort worth celebrating"
-      title="Your achievement collection"
-      description={`${earned} of ${badges.length} earned. Real milestones, at your own pace.`}
-    >
-      <ul className="student-badge-grid">
+    <section id="atelier-achievements" className="atelier-achievements" aria-labelledby="atelier-achievements-heading">
+      <header className="atelier-section-head">
+        <div><h2 id="atelier-achievements-heading">Your achievement collection</h2><p>{`${earned} of ${badges.length} earned`}</p></div>
+        <MathArtwork artwork="achievement" />
+      </header>
+      <ul className="atelier-badge-list">
         {badges.map((badge) => {
           const Icon = BADGE_ICONS[badge.id];
           const goal = progress?.[badge.id];
           return (
             <li
               key={badge.id}
-              className="student-badge"
+              className="atelier-badge-row"
               data-earned={badge.earned}
             >
-              <span className="student-badge-medal">
+              <span className="atelier-achievement-medal">
                 <Icon className="size-5" aria-hidden="true" />
               </span>
-              <h3>{badge.label}</h3>
-              <details>
-                <summary>
-                  {badge.earned ? "View achievement" : "How to earn"}
-                </summary>
-                <p className="dashboard-caption">{badge.description}</p>
-              </details>
-              <p className="my-3 flex items-center justify-center gap-1 text-[10px] font-medium text-muted-foreground">
-                {!badge.earned && (
-                  <LockKeyhole className="size-3" aria-hidden="true" />
+              <div>
+                <h3>{badge.label}</h3>
+                <details className="atelier-dash-disclosure">
+                  <summary>
+                    {badge.earned ? "View achievement" : "How to earn"}
+                    <span className="sr-only"> · {badge.label}</span>
+                  </summary>
+                  <p>{badge.description}</p>
+                </details>
+              </div>
+              <div className="atelier-badge-state">
+                <span>{!badge.earned && <LockKeyhole size={12} aria-hidden="true" />}{badge.earned ? "Earned" : "Not earned yet"}</span>
+                {goal && (
+                  <DashboardProgress
+                    value={(Math.min(goal.target, goal.current) / goal.target) * 100}
+                    label={`${badge.label}: ${Math.min(goal.target, goal.current)} of ${goal.target}`}
+                  />
                 )}
-                {badge.earned ? "Earned" : "Not earned yet"}
-              </p>
-              {goal && (
-                <DashboardProgress
-                  value={
-                    (Math.min(goal.target, goal.current) / goal.target) * 100
-                  }
-                  label={`${badge.label}: ${Math.min(goal.target, goal.current)} of ${goal.target}`}
-                />
-              )}
+              </div>
             </li>
           );
         })}
       </ul>
-    </DashboardSection>
+    </section>
   );
 }

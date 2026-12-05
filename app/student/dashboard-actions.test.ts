@@ -10,7 +10,8 @@ const mocks = vi.hoisted(() => ({
   rank: vi.fn(),
   gamification: vi.fn(),
   classes: vi.fn(),
-  nextHomework: vi.fn(),
+  homework: vi.fn(),
+  access: vi.fn(),
   sync: vi.fn(),
   startExam: vi.fn(),
   startPractice: vi.fn(),
@@ -18,7 +19,6 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     user: { findUnique: mocks.profile },
-    homeworkExpectation: { findFirst: mocks.nextHomework },
   },
 }));
 vi.mock("@/server/student-page", () => ({
@@ -45,6 +45,10 @@ vi.mock("@/server/ranking", () => ({ getStudentInstituteRank: mocks.rank }));
 vi.mock("@/server/student-gamification", () => ({
   getStudentGamificationSummary: mocks.gamification,
 }));
+vi.mock("@/server/student-dashboard-homework", () => ({
+  getStudentDashboardHomework: mocks.homework,
+}));
+vi.mock("@/server/level-access", () => ({ checkStudentLevelAccess: mocks.access }));
 vi.mock("@/server/class-performance", () => ({
   getOwnClassPerformanceHistory: mocks.classes,
 }));
@@ -77,7 +81,7 @@ async function nextAction() {
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.profile.mockResolvedValue({
-    currentLevel: { name: "Addition I" },
+    currentLevel: { id: "level-a", name: "Addition I" },
     academicLevel: { name: "Academic I" },
     group: { name: "Group A" },
   });
@@ -87,7 +91,8 @@ beforeEach(() => {
   mocks.rank.mockResolvedValue({ rank: null });
   mocks.gamification.mockResolvedValue({});
   mocks.classes.mockResolvedValue({});
-  mocks.nextHomework.mockResolvedValue(null);
+  mocks.homework.mockResolvedValue([]);
+  mocks.access.mockResolvedValue({ allowed: true, message: null });
 });
 describe("student dashboard preserves next-action workflow", () => {
   it("posts a fresh practice to the existing server action", async () => {
@@ -158,6 +163,14 @@ describe("student dashboard preserves next-action workflow", () => {
       nodes.some((node) => node.props.href === "/student/practice/active-exam"),
     ).toBe(true);
   });
+  it("shows the existing prerequisite instead of posting a start action for a locked level", async () => {
+    const message = "Pass Addition I before starting this level.";
+    mocks.access.mockResolvedValue({ allowed: false, message });
+    const nodes = await nextAction();
+    expect(mocks.access).toHaveBeenCalledWith("student-a", "institute-a", "level-a");
+    expect(nodes.some((node) => node.type === "form")).toBe(false);
+    expect(nodes.some((node) => node.props.children === message)).toBe(true);
+  });
   it("never offers start practice without an assigned sub-level and retains student-scoped reads", async () => {
     mocks.profile.mockResolvedValue({ currentLevel: null });
     const nodes = await nextAction();
@@ -165,18 +178,7 @@ describe("student dashboard preserves next-action workflow", () => {
     expect(mocks.classes).toHaveBeenCalledWith("student-a", "institute-a");
     expect(mocks.rank).toHaveBeenCalledWith("student-a", "institute-a");
     expect(mocks.practice).toHaveBeenCalledWith("student-a");
-    expect(mocks.nextHomework).toHaveBeenCalledWith(expect.objectContaining({
-      where: {
-        studentId: "student-a",
-        instituteId: "institute-a",
-        submissions: { none: {} },
-        occurrence: {
-          cancelledAt: null,
-          opensAt: { lte: expect.any(Date) },
-          dueAt: { gte: expect.any(Date) },
-        },
-      },
-      orderBy: { occurrence: { dueAt: "asc" } },
-    }));
+    expect(mocks.homework).toHaveBeenCalledWith("student-a", "institute-a", expect.any(Date));
+    expect(mocks.access).not.toHaveBeenCalled();
   });
 });

@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Play } from "lucide-react";
+import { LockKeyhole, Play } from "lucide-react";
 import { StartExamButton } from "@/components/student/start-exam-button";
+import { DashboardStartPracticeButton } from "@/components/student/dashboard-start-practice-button";
 import { startSessionAction } from "@/app/student/practice/actions";
 import { StudentDashboard } from "@/components/dashboard/student-dashboard";
 import { prisma } from "@/lib/prisma";
@@ -12,13 +13,14 @@ import { getStudentInstituteRank } from "@/server/ranking";
 import { getStudentGamificationSummary } from "@/server/student-gamification";
 import { getOwnClassPerformanceHistory } from "@/server/class-performance";
 import { getStudentPendingScheduledExam } from "@/server/scheduled-exam";
+import { getStudentDashboardHomework } from "@/server/student-dashboard-homework";
+import { checkStudentLevelAccess } from "@/server/level-access";
 import { syncStudentScheduledExamNotifications } from "@/server/notifications";
 import { loadStudentPageContext } from "@/server/student-page";
 import { startExamAction } from "@/app/student/actions";
 import { formatDhakaDateTime } from "@/lib/homework-schedule";
 import { StudentPageShell } from "@/components/student/student-page-shell";
 import { Button } from "@/components/ui/button";
-import { FormMessage } from "@/components/ui/form-message";
 import { InstallAppButton } from "@/components/pwa/install-app-button";
 import { APP_NAME } from "@/lib/constants";
 
@@ -64,13 +66,13 @@ export default async function StudentDashboardPage({
     instituteRank,
     gamification,
     classPerformance,
-    nextHomework,
+    homework,
   ] = await Promise.all([
     prisma.user.findUnique({
       where: { id: user.id },
       select: {
         group: { select: { name: true } },
-        currentLevel: { select: { name: true } },
+        currentLevel: { select: { id: true, name: true } },
         academicLevel: { select: { name: true } },
       },
     }),
@@ -80,24 +82,7 @@ export default async function StudentDashboardPage({
     getStudentInstituteRank(user.id, user.instituteId),
     getStudentGamificationSummary(user.id),
     getOwnClassPerformanceHistory(user.id, user.instituteId),
-    prisma.homeworkExpectation.findFirst({
-      where: {
-        studentId: user.id,
-        instituteId: user.instituteId,
-        submissions: { none: {} },
-        occurrence: {
-          cancelledAt: null,
-          opensAt: { lte: now },
-          dueAt: { gte: now },
-        },
-      },
-      orderBy: { occurrence: { dueAt: "asc" } },
-      select: {
-        occurrence: {
-          select: { dueAt: true, schedule: { select: { title: true } } },
-        },
-      },
-    }),
+    getStudentDashboardHomework(user.id, user.instituteId, now),
   ]);
 
   const showPracticeInProgress =
@@ -109,34 +94,38 @@ export default async function StudentDashboardPage({
     pendingSession != null &&
     pendingSession.mode !== PracticeMode.EXAM;
 
+  const startAccess = !pendingExam && !showPracticeInProgress && profile?.currentLevel
+    ? await checkStudentLevelAccess(user.id, user.instituteId, profile.currentLevel.id)
+    : null;
+
   const nextAction = pendingExam ? (
     <>
-      <p className="dashboard-eyebrow">
+      <p className="atelier-action-label" data-priority="exam">
         {pendingExam.inProgressSessionId
           ? "Exam in progress"
           : "Scheduled exam available"}
       </p>
-      <h3 className="mt-2 text-xl font-semibold tracking-tight">
+      <h3>
         {pendingExam.title ?? "Scheduled exam"}
       </h3>
-      <p className="dashboard-description">
+      <p>
         {pendingExam.level.name} · pass at {pendingExam.level.passAccuracy}% ·
-        closes {formatDhakaDateTime(pendingExam.closesAt)}
+        closes{" "}<time dateTime={pendingExam.closesAt.toISOString()}>{formatDhakaDateTime(pendingExam.closesAt)}</time>
       </p>
       {examBlockedByPractice && (
-        <p className="mb-3 text-sm text-muted-foreground">
+        <p className="atelier-action-note">
           Finish your current practice session before starting this exam.
         </p>
       )}
       {pendingExam.inProgressSessionId ? (
-        <Button asChild size="lg">
+        <Button asChild size="lg" className="atelier-primary-action">
           <Link href={`/student/practice/${pendingExam.inProgressSessionId}`}>
             <Play className="size-4" />
             Resume exam
           </Link>
         </Button>
       ) : examBlockedByPractice ? (
-        <Button asChild size="lg" variant="secondary">
+        <Button asChild size="lg" variant="secondary" className="atelier-primary-action">
           <Link href={`/student/practice/${pendingSession!.id}`}>
             <Play className="size-4" />
             Resume practice
@@ -151,57 +140,50 @@ export default async function StudentDashboardPage({
     </>
   ) : showPracticeInProgress && pendingSession ? (
     <>
-      <p className="dashboard-eyebrow">Practice in progress</p>
-      <h3 className="mt-2 text-xl font-semibold tracking-tight">
+      <p className="atelier-action-label">Practice in progress</p>
+      <h3>
         {pendingSession.level.name}
       </h3>
-      <p className="dashboard-description">
+      <p>
         {pendingSession.mode === PracticeMode.REVIEW
           ? "Review mode — no timer"
           : pendingSession.mode === PracticeMode.CHALLENGE
             ? "Challenge mode — harder timed drill"
             : "Timed practice — pick up where you left off"}
       </p>
-      <Button asChild size="lg">
+      <Button asChild size="lg" className="atelier-primary-action">
         <Link href={`/student/practice/${pendingSession.id}`}>
           <Play className="size-4" />
           Resume practice
         </Link>
       </Button>
     </>
+  ) : startAccess && !startAccess.allowed ? (
+    <>
+      <p className="atelier-action-label"><LockKeyhole size={14} aria-hidden="true" /> Practice locked</p>
+      <h3>{profile?.currentLevel?.name}</h3>
+      <p>{startAccess.message ?? "Ask your teacher about your next practice step."}</p>
+      <Link href="/student/practice" className="atelier-dashboard-link">View practice options</Link>
+    </>
   ) : profile?.currentLevel ? (
     <>
-      <p className="dashboard-eyebrow">Your next step</p>
-      <h3 className="mt-2 text-xl font-semibold tracking-tight">
-        Your next practice
-      </h3>
-      <p className="dashboard-description">
-        Continue with {profile.currentLevel.name}. Your next session is ready
-        when you are.
-      </p>
+      <p className="atelier-action-label">Next practice</p>
+      <h3>{profile.currentLevel.name}</h3>
+      <p>One timed set at your current practice level.</p>
       <form action={startSessionAction}>
-        <Button type="submit" size="lg">
-          <Play className="size-4" />
-          Start practice
-        </Button>
+        <DashboardStartPracticeButton />
       </form>
-      <div className="mt-3">
-        <Link href="/student/practice" className="dashboard-text-link">
-          More practice options
-        </Link>
-      </div>
     </>
   ) : (
     <>
-      <p className="dashboard-eyebrow">Teacher assignment</p>
-      <h3 className="mt-2 text-xl font-semibold tracking-tight">
-        Your starting point is coming.
+      <p className="atelier-action-label"><LockKeyhole size={14} aria-hidden="true" /> Teacher assignment</p>
+      <h3>
+        Waiting for your starting level
       </h3>
-      <p className="dashboard-description">
-        Your teacher has not assigned a practice sub-level yet. Ask them to
-        choose your starting point.
+      <p>
+        Ask your teacher to assign a practice sub-level.
       </p>
-      <Link href="/student/homework" className="dashboard-text-link">
+      <Link href="/student/homework" className="atelier-dashboard-link">
         Check your homework
       </Link>
     </>
@@ -216,11 +198,6 @@ export default async function StudentDashboardPage({
         <InstallAppButton appName={institute?.name ?? APP_NAME} size="sm" />
       }
     >
-      {examErrorMessage && (
-        <FormMessage variant="error" className="mb-6">
-          {examErrorMessage}
-        </FormMessage>
-      )}
       <StudentDashboard
         studentName={user.name}
         academicLevel={profile?.academicLevel?.name ?? null}
@@ -231,14 +208,9 @@ export default async function StudentDashboardPage({
         rank={instituteRank}
         classPerformance={classPerformance}
         nextAction={nextAction}
-        upcomingHomework={
-          nextHomework
-            ? {
-                title: nextHomework.occurrence.schedule.title,
-                due: formatDhakaDateTime(nextHomework.occurrence.dueAt),
-              }
-            : null
-        }
+        practiceLocked={startAccess?.allowed === false}
+        actionError={examErrorMessage}
+        homework={homework}
       />
     </StudentPageShell>
   );
