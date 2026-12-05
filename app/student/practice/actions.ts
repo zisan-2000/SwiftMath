@@ -45,7 +45,7 @@ export async function startSessionAction(formData: FormData) {
     if (error instanceof InsufficientBankError) {
       redirect("/student/practice?bank=1");
     }
-    redirect("/student/practice");
+    redirect("/student/practice?start=failed");
   }
 
   redirect(`/student/practice/${sessionId}`);

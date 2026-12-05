@@ -1,0 +1,55 @@
+.phase03-study {
+  --v4-brand: #6b5c94;
+  min-height: 100vh;
+  padding: clamp(1rem,4vw,3.25rem);
+  background: var(--v4-canvas);
+  color: var(--v4-ink);
+  font-family: var(--v4-font);
+}
+.phase03-study > header, .phase03-study-layout { max-width: 70rem; margin-inline: auto; }
+.phase03-study > header { margin-bottom: 1.4rem; }
+.phase03-study h1 { font-size: clamp(1.7rem,4vw,3rem); letter-spacing: -.05em; }
+.phase03-study h2 { font-size: 1.15rem; }
+.phase03-study h3 { font-size: 1.05rem; }
+.phase03-study :is(h1,h2,h3,strong) { font-weight: 690; }
+.phase03-study p, .phase03-study dt { color: var(--v4-muted); }
+.phase03-study nav { display: flex; flex-wrap: wrap; gap: .5rem 1rem; margin-top: .5rem; }
+.phase03-study nav a { font-size: .87rem; color: var(--v4-action); text-decoration: underline; text-underline-offset: .25em; }
+.phase03-study nav a[aria-current] { font-weight: 720; }
+.phase03-study-layout { display: grid; gap: .85rem; }
+.phase03-study-layout section { min-width: 0; border: 1px solid var(--v4-line); border-radius: var(--v4-radius-large); padding: clamp(.85rem,2vw,1.55rem); background: var(--v4-surface); }
+.phase03-study-feature { grid-area: main; display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.phase03-study-feature h2 { font-size: clamp(1.8rem,4vw,3.35rem); letter-spacing: -.05em; }
+.phase03-study-feature h3 { margin-top: .2rem; }
+.phase03-study-feature svg { width: min(46%, 24rem); flex: none; }
+.phase03-study-feature .phase03-study-action svg { width: 18px; }
+.phase03-study-action { margin-top: .85rem; display: inline-flex; gap: .45rem; align-items: center; padding: .6rem .8rem; background: var(--v4-action); color: var(--v4-on-action); border-radius: var(--v4-radius); font-weight: 670; }
+.phase03-study-requirements { grid-area: requirements; }
+.phase03-study-requirements h2, .phase03-study-path h2 { display: flex; align-items: center; gap: .5rem; }
+.phase03-study-requirements dl { display: flex; flex-wrap: wrap; gap: .4rem 1rem; margin-top: .45rem; }
+.phase03-study-requirements dd { font: 650 1.12rem var(--v4-number); }
+.phase03-study-alternatives { grid-area: alternatives; display: grid; gap: 1rem; }
+.phase03-study-alternatives article { display: flex; gap: .6rem; align-items: flex-start; }
+.phase03-study-alternatives svg { width: 1.2rem; flex: none; }
+.phase03-study-alternatives p { font-size: .87rem; }
+.phase03-study-path { grid-area: path; }
+.phase03-study-path ol { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .55rem; }
+.phase03-study-path li { padding: .28rem .5rem; font-size: .88rem; border: 1px solid var(--v4-line); border-radius: .5rem; }
+.phase03-study-path [aria-current] { background: var(--v4-mint); color: var(--v4-on-mint); }
+.phase03-study-history { grid-area: history; }
+.phase03-study-history p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem; padding-top: .5rem; margin-top: .4rem; border-top: 1px solid var(--v4-line); }
+.phase03-study-layout[data-direction="studio"] { grid-template-columns: minmax(0,1.7fr) minmax(0,1fr); grid-template-areas: "main main" "requirements alternatives" "path alternatives" "history history"; }
+.phase03-study-layout[data-direction="studio"] .phase03-study-feature { background: var(--v4-info); min-height: 13rem; }
+.phase03-study-layout[data-direction="progression"] { grid-template-columns: minmax(0,1.25fr) minmax(0,1fr); grid-template-areas: "path path" "main requirements" "main alternatives" "history history"; }
+.phase03-study-layout[data-direction="progression"] .phase03-study-path { background: var(--v4-mint); }
+.phase03-study-layout[data-direction="workspace"] { grid-template-columns: repeat(2,minmax(0,1fr)); grid-template-areas: "main requirements" "alternatives requirements" "history path"; }
+.phase03-study-layout[data-direction="workspace"] .phase03-study-requirements dl { display: grid; gap: .5rem; }
+@media (width < 660px) {
+  .phase03-study-layout[data-direction] { grid-template-columns: minmax(0,1fr); }
+  .phase03-study-layout[data-direction="studio"] { grid-template-areas: "main" "requirements" "alternatives" "path" "history"; }
+  .phase03-study-layout[data-direction="progression"] { grid-template-areas: "path" "main" "requirements" "alternatives" "history"; }
+  .phase03-study-layout[data-direction="workspace"] { grid-template-areas: "requirements" "main" "alternatives" "history" "path"; }
+  .phase03-study-feature { min-height: auto; }
+  .phase03-study-feature > svg { width: min(36%,8rem); }
+  .phase03-study-layout[data-direction="workspace"] .phase03-study-requirements dl { display: flex; }
+}

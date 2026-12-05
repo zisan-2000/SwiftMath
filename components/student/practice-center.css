@@ -1,0 +1,323 @@
+.student-portal [data-student-portal] #main-content:has(.atelier-practice-center) > div {
+  max-width: 73rem;
+}
+.student-portal #main-content:has(.atelier-practice-center) .app-page-heading {
+  margin-bottom: .95rem;
+}
+.student-portal #main-content:has(.atelier-practice-center) .app-page-heading h1 {
+  font-size: clamp(1.4rem, 2.3vw, 1.9rem);
+  letter-spacing: -.04em;
+}
+.atelier-practice-center,
+.atelier-training-modes {
+  display: grid;
+  gap: clamp(1.05rem, 2.25vw, 1.7rem);
+  min-width: 0;
+}
+.atelier-practice-center {
+  color: var(--v4-ink);
+  font-family: var(--v4-font);
+}
+.atelier-practice-center :is(h2,h3) {
+  font-weight: 690;
+  line-height: 1.18;
+  letter-spacing: -.026em;
+}
+.atelier-practice-center h2 { font-size: clamp(1.18rem, 2.4vw, 1.55rem); }
+.atelier-practice-center h3 { font-size: 1.09rem; }
+.atelier-practice-center :is(h2,h3,p,dd,strong,time) { overflow-wrap: anywhere; }
+.atelier-practice-center p {
+  font-size: .9rem;
+  color: var(--v4-muted);
+  line-height: 1.45;
+}
+.atelier-practice-center .v4-badge {
+  display: inline-flex;
+  width: fit-content;
+  max-width: 100%;
+  padding: .25rem .46rem;
+  border-radius: .4rem;
+  background: var(--v4-raised);
+  color: var(--v4-muted);
+  font-size: .75rem;
+  font-weight: 650;
+  line-height: 1.2;
+}
+.atelier-practice-center .v4-badge[data-tone="info"] { background: var(--v4-info); color: var(--v4-on-info); }
+.atelier-practice-center .v4-badge[data-tone="success"] { background: var(--v4-mint); color: var(--v4-on-mint); }
+.atelier-practice-center .v4-badge[data-tone="warning"] { background: var(--v4-gold); color: var(--v4-on-gold); }
+.atelier-training-resume-main .v4-badge[data-tone="info"] { background: var(--v4-surface); }
+.atelier-training-standard,
+.atelier-training-resume,
+.atelier-training-unavailable {
+  min-width: 0;
+  border: 1px solid var(--v4-line);
+  border-radius: var(--v4-radius-large);
+  background: var(--v4-surface);
+}
+.atelier-training-standard {
+  display: grid;
+  grid-template-columns: minmax(0,1.12fr) minmax(0,1fr);
+  overflow: clip;
+}
+.atelier-training-feature, .atelier-training-requirements { padding: clamp(1.05rem, 3vw, 2.15rem); }
+.atelier-training-feature { background: color-mix(in srgb,var(--v4-info) 45%,var(--v4-surface)); }
+.atelier-training-identity > p:first-child {
+  font-size: .76rem;
+  font-weight: 670;
+}
+.atelier-training-identity h2 {
+  font-size: clamp(1.75rem, 4.1vw, 3.5rem);
+  letter-spacing: -.058em;
+}
+.atelier-training-identity .atelier-training-academic {
+  margin-top: .26rem;
+  font-size: .81rem;
+  font-weight: 570;
+}
+.atelier-training-intro {
+  margin-block: clamp(.8rem, 1.9vw, 1.35rem) .72rem;
+}
+.atelier-training-intro p { margin-top: .3rem; max-width: 38ch; }
+.atelier-training-requirements {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 1rem;
+  border-inline-start: 1px solid var(--v4-line);
+  background-image: radial-gradient(var(--v4-line) 1px, transparent 1px);
+  background-size: 12px 12px;
+}
+.atelier-training-requirements > svg {
+  width: min(91%, 22rem);
+  max-block-size: 10rem;
+}
+.atelier-training-requirements dl {
+  display: flex;
+  width: 100%;
+  gap: .45rem;
+  justify-content: space-between;
+  padding: .75rem .85rem;
+  background: var(--v4-surface);
+  border: 1px solid var(--v4-line);
+  border-radius: var(--v4-radius);
+}
+.atelier-training-requirements dl > div { min-width: 0; }
+.atelier-training-requirements dt,
+.atelier-training-challenge dt { color: var(--v4-muted); font-size: .75rem; }
+.atelier-training-requirements dd,
+.atelier-training-challenge dd,
+.atelier-training-outcome strong {
+  margin-top: .15rem;
+  font: 670 .98rem var(--v4-number);
+  font-variant-numeric: tabular-nums;
+}
+.atelier-practice-center .atelier-training-button,
+.atelier-training-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem;
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+  font-size: .88rem;
+  font-weight: 665;
+  transition: background-color var(--v4-feedback), color var(--v4-feedback);
+}
+.atelier-practice-center .atelier-training-button {
+  height: auto;
+  border: 1px solid var(--v4-line);
+  border-radius: .64rem;
+  padding: .55rem .92rem;
+  background: var(--v4-surface);
+  color: var(--v4-action);
+}
+.atelier-practice-center .atelier-training-button:hover { background: var(--v4-raised); }
+.atelier-practice-center .atelier-training-button[data-primary="true"] {
+  min-height: 48px;
+  border-color: transparent;
+  background: var(--v4-action);
+  color: var(--v4-on-action);
+}
+.atelier-practice-center .atelier-training-button[data-primary="true"]:hover {
+  background: color-mix(in srgb,var(--v4-action) 88%,var(--v4-ink));
+}
+.atelier-practice-center :is(button,a):focus-visible {
+  outline: 2px solid var(--v4-focus);
+  outline-offset: 3px;
+}
+.atelier-training-link { color: var(--v4-action); text-underline-offset: .25em; }
+.atelier-training-link:hover { text-decoration: underline; }
+.atelier-training-link svg { flex: none; }
+.atelier-training-alternatives > h2 { margin-bottom: .62rem; }
+.atelier-training-options {
+  display: grid;
+  grid-template-columns: minmax(0,1.05fr) minmax(0,1fr);
+  gap: .85rem;
+}
+.atelier-training-options article {
+  position: relative;
+  min-width: 0;
+  padding: clamp(.9rem, 2.2vw, 1.35rem);
+  border-radius: var(--v4-radius);
+}
+.atelier-training-options article p { margin-block: .3rem .62rem; max-width: 37ch; }
+.atelier-training-challenge {
+  border: 1px solid var(--v4-line);
+  border-inline-start: 3px solid var(--v4-on-gold);
+  background: color-mix(in srgb,var(--v4-gold) 38%,var(--v4-surface));
+}
+.atelier-training-mode-title {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+}
+.atelier-training-mode-title > span {
+  display: grid;
+  place-items: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: .55rem;
+  flex: none;
+  background: var(--v4-gold);
+  color: var(--v4-on-gold);
+}
+.atelier-training-challenge dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem 1.1rem;
+  margin-block: .6rem .72rem;
+}
+.atelier-training-review {
+  display: grid;
+  align-items: center;
+  border: 1px solid var(--v4-line);
+  background: var(--v4-mint);
+  isolation: isolate;
+}
+.atelier-training-review-copy { max-width: 23rem; }
+.atelier-training-review .atelier-training-review-rule {
+  color: var(--v4-on-mint);
+  font-size: .84rem;
+  font-weight: 650;
+}
+.atelier-training-review-art {
+  position: absolute;
+  inset: auto .7rem 1rem auto;
+  color: var(--v4-on-mint);
+  opacity: .13;
+  transform: rotate(-12deg);
+  z-index: -1;
+}
+.atelier-practice-center .atelier-training-mode-note {
+  margin-top: .55rem;
+  font-size: .81rem;
+}
+.atelier-training-resume,
+.atelier-training-unavailable { padding: clamp(1.05rem, 3vw, 1.8rem); }
+.atelier-training-resume-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .8rem 1.2rem;
+  margin-top: 1rem;
+  padding: clamp(.75rem, 2vw, 1.1rem);
+  border-radius: var(--v4-radius);
+  background: var(--v4-info);
+}
+.atelier-training-resume-main > div { min-width: 0; }
+.atelier-training-resume-main h3 { margin-block: .32rem; }
+.atelier-training-resume-main h3 span { color: var(--v4-muted); }
+.atelier-training-unavailable {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.atelier-training-unavailable > div { min-width: 0; }
+.atelier-training-unavailable > svg { width: min(28%, 15rem); flex: none; }
+.atelier-training-unavailable h3 { display: flex; align-items: center; gap: .45rem; margin-block: .8rem .38rem; }
+.atelier-training-progression {
+  display: flex;
+  align-items: flex-start;
+  gap: .7rem;
+  padding: .85rem 1rem;
+  background: var(--v4-raised);
+  border-radius: var(--v4-radius);
+}
+.atelier-training-progression > svg { flex: none; margin-top: .12rem; color: var(--v4-action); }
+.atelier-training-progression h2 { font-size: 1rem; }
+.atelier-training-progression p { margin-top: .25rem; }
+.atelier-training-history > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .3rem .75rem;
+  margin-bottom: .65rem;
+}
+.atelier-training-history > header p { font-size: .77rem; }
+.atelier-training-history ul,
+.atelier-training-empty {
+  border: 1px solid var(--v4-line);
+  border-radius: var(--v4-radius);
+  background: var(--v4-surface);
+}
+.atelier-training-history li {
+  display: grid;
+  grid-template-columns: minmax(0,1.25fr) minmax(6rem,.85fr) minmax(0,1fr) minmax(6.6rem,auto);
+  align-items: center;
+  gap: .55rem 1rem;
+  padding: .45rem clamp(.75rem,2vw,1.15rem);
+}
+.atelier-training-history li + li { border-top: 1px solid var(--v4-line); }
+.atelier-training-attempt-name { min-width: 0; display: grid; gap: .16rem; }
+.atelier-training-attempt-name strong { font-size: .89rem; }
+.atelier-training-attempt-name span,
+.atelier-training-history time {
+  font-size: .77rem;
+  color: var(--v4-muted);
+  overflow-wrap: anywhere;
+}
+.atelier-training-outcome { display: flex; flex-wrap: wrap; align-items: center; gap: .33rem .55rem; }
+.atelier-training-history .atelier-training-link { justify-self: end; }
+.atelier-training-empty { display: flex; gap: .7rem; padding: 1rem; }
+.atelier-training-empty > svg { flex: none; color: var(--v4-action); }
+.atelier-training-empty p { margin-top: .22rem; }
+.atelier-practice-center .atelier-training-error {
+  border-color: var(--v4-on-danger);
+  color: var(--v4-on-danger);
+  background: var(--v4-danger);
+}
+
+@media (width < 64rem) {
+  .student-portal [data-student-portal] #main-content:has(.atelier-practice-center) {
+    padding-bottom: calc(var(--atelier-dock-size) + 1.4rem);
+  }
+}
+@media (width < 680px) {
+  .atelier-training-standard, .atelier-training-options { grid-template-columns: minmax(0,1fr); }
+  .atelier-training-requirements {
+    padding-block: .65rem;
+    border-inline-start: 0;
+    border-top: 1px solid var(--v4-line);
+    background-image: none;
+  }
+  .atelier-training-requirements > svg { display: none; }
+  .atelier-training-requirements dl { border: 0; padding: .3rem 0; }
+  .atelier-training-requirements dd { font-size: .88rem; }
+  .atelier-training-options article { padding: .8rem .92rem; }
+  .atelier-training-history li { grid-template-columns: minmax(0,1.2fr) minmax(7.1rem,1fr); }
+  .atelier-training-attempt-name { grid-area: 1 / 1; }
+  .atelier-training-history time { grid-area: 2 / 1; }
+  .atelier-training-outcome { grid-area: 2 / 2; justify-content: end; gap: .28rem .38rem; }
+  .atelier-training-history .atelier-training-link { grid-area: 1 / 2; font-size: .8rem; }
+}
+@media (width < 380px) {
+  .atelier-training-unavailable > svg { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .atelier-practice-center .atelier-training-button, .atelier-training-link { transition: none; }
+}
