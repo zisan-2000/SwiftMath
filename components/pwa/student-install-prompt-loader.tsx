@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/session";
 import { StudentInstallPrompt } from "@/components/pwa/student-install-prompt";
 import { InstallPushFollowup } from "@/components/pwa/install-push-followup";
+import { StudentPwaPromptSurface } from "@/components/pwa/student-pwa-prompt-surface";
 
 /** Loads institute branding for the student install sheet. */
 export async function StudentInstallPromptLoader() {
@@ -21,8 +22,10 @@ export async function StudentInstallPromptLoader() {
 
   return (
     <Suspense fallback={null}>
-      <StudentInstallPrompt appName={institute?.name ?? APP_NAME} />
-      <InstallPushFollowup />
+      <StudentPwaPromptSurface>
+        <StudentInstallPrompt appName={institute?.name ?? APP_NAME} />
+        <InstallPushFollowup />
+      </StudentPwaPromptSurface>
     </Suspense>
   );
 }

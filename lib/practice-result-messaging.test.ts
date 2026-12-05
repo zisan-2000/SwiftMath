@@ -7,8 +7,6 @@ import {
 
 describe("getPracticeResultMessaging", () => {
   const base = {
-    passAccuracy: 80,
-    accuracy: 65,
     levelName: "Level 2",
     leveledUp: false,
     expired: false,
@@ -26,9 +24,8 @@ describe("getPracticeResultMessaging", () => {
     });
     expect(msg.primaryActionLabel).toBe("Try again");
     expect(msg.showRetryPrompt).toBe(true);
-    expect(msg.body).toContain("stay on Level 2");
-    expect(msg.body).toContain("65%");
-    expect(msg.body).toContain("80%");
+    expect(msg.body).toContain("Review your answers");
+    expect(msg.body).not.toMatch(/%|stay on/);
   });
 
   it("explains time expiry on failed expired sessions", () => {
@@ -46,7 +43,6 @@ describe("getPracticeResultMessaging", () => {
     const msg = getPracticeResultMessaging({
       ...base,
       passed: true,
-      accuracy: 90,
     });
     expect(msg.headline).toBe("You passed!");
     expect(msg.primaryActionLabel).toBe("Practice again");
@@ -58,11 +54,11 @@ describe("getPracticeResultMessaging", () => {
       ...base,
       isChallenge: true,
       passed: true,
-      passAccuracy: 90,
     });
     expect(msg.headline).toBe("Challenge cleared!");
     expect(msg.primaryActionLabel).toBe("Challenge again");
     expect(msg.showRetryPrompt).toBe(false);
+    expect(msg.body).not.toContain("%");
   });
 
   it("uses back to home for a passed exam", () => {
@@ -70,7 +66,6 @@ describe("getPracticeResultMessaging", () => {
       ...base,
       isExam: true,
       passed: true,
-      accuracy: 90,
     });
     expect(msg.headline).toBe("Exam passed!");
     expect(msg.primaryActionLabel).toBe("Back to home");
@@ -82,11 +77,16 @@ describe("getPracticeResultMessaging", () => {
       ...base,
       isExam: true,
       passed: false,
-      accuracy: 65,
     });
     expect(msg.headline).toBe("Exam not passed");
     expect(msg.primaryActionLabel).toBe("Back to home");
     expect(msg.showRetryPrompt).toBe(true);
+  });
+
+  it("records the level-up at the attempt without promising an exact retry level", () => {
+    const msg = getPracticeResultMessaging({ ...base, passed: true, leveledUp: true });
+    expect(msg.body).toBe("This attempt advanced your practice level.");
+    expect(msg.primaryActionLabel).toBe("Continue practice");
   });
 });
 

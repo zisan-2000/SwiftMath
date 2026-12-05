@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { ArrowDown, Check, CircleAlert, Clock3 } from "lucide-react";
 
 import {
   getPracticeSubmissionStatusAction,
@@ -22,6 +23,9 @@ import { markFirstPracticeCompleted } from "@/lib/pwa";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import type { PracticeMode } from "@/lib/generated/prisma/enums";
+import { describePracticeExpression, PracticeExpression } from "./practice-expression";
+import "./practice-assessment.css";
 
 interface RunnerQuestion {
   id: string;
@@ -38,6 +42,7 @@ interface PracticeRunnerProps {
   /** Server deadline (ISO). Ignored when `timed` is false. */
   expiresAt: string;
   questions: RunnerQuestion[];
+  mode?: PracticeMode;
 }
 
 function formatClock(totalSeconds: number): string {
@@ -47,6 +52,103 @@ function formatClock(totalSeconds: number): string {
   return `${m}:${sec.toString().padStart(2, "0")}`;
 }
 
+function focusAnswer(id: string) {
+  const field = document.getElementById(`answer-${id}`);
+  const row = document.getElementById(`question-${id}`);
+  if (field instanceof HTMLInputElement && !field.disabled) {
+    field.focus({ preventScroll: true });
+  } else {
+    row?.focus({ preventScroll: true });
+  }
+  row?.scrollIntoView?.({ block: "nearest", behavior: "instant" });
+}
+
+function isAnswered(value?: string) {
+  return Boolean(value && value !== "-");
+}
+
+function PracticeCountdown({ secondsLeft, timed }: { secondsLeft: number; timed: boolean }) {
+  return (
+    <div className="assessment-clock">
+      <Clock3 size={18} aria-hidden="true" />
+      <div>
+        {timed ? (
+          <>
+            <span>{secondsLeft <= 0 ? "Time ended" : "Time left"}</span>
+            <strong role="timer" aria-label="Time left">{formatClock(secondsLeft)}</strong>
+          </>
+        ) : <strong>Untimed</strong>}
+      </div>
+    </div>
+  );
+}
+
+const PracticeQuestion = memo(function PracticeQuestion({ question, nextId, value, disabled, active, onAnswer, onFocus }: {
+  question: RunnerQuestion;
+  nextId?: string;
+  value: string;
+  disabled: boolean;
+  active: boolean;
+  onAnswer: (id: string, value: string) => void;
+  onFocus: (id: string) => void;
+}) {
+  const inputId = `answer-${question.id}`;
+  const answered = isAnswered(value);
+  const number = question.index + 1;
+  return (
+    <li
+      id={`question-${question.id}`}
+      tabIndex={-1}
+      className="assessment-question"
+      data-current={active}
+      onFocus={() => onFocus(question.id)}
+    >
+      <span className="assessment-question-index" aria-hidden="true">{String(number).padStart(2, "0")}</span>
+      <PracticeExpression prompt={question.prompt} />
+      <div className="assessment-question-control">
+        <Label htmlFor={inputId} className="sr-only">
+          Answer for question {number}: {describePracticeExpression(question.prompt).spoken}
+        </Label>
+        <div className="assessment-answer-controls">
+          <input
+            id={inputId}
+            type="text"
+            inputMode="numeric"
+            autoComplete="off"
+            enterKeyHint={nextId ? "next" : "done"}
+            value={value}
+            disabled={disabled}
+            onChange={event => onAnswer(question.id, event.target.value)}
+            onKeyDown={event => {
+              if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+              event.preventDefault();
+              if (nextId) focusAnswer(nextId);
+              else event.currentTarget.blur();
+            }}
+            className="sv-answer-input"
+          />
+          <Button
+            type="button"
+            variant="outline"
+            aria-label={`Change sign for answer ${number}`}
+            disabled={disabled}
+            onClick={() => {
+              onAnswer(question.id, value.startsWith("-") ? value.slice(1) : `-${value}`);
+              focusAnswer(question.id);
+            }}
+          >
+            ±
+          </Button>
+        </div>
+        <span className="assessment-answer-state" data-answered={answered}>
+          {answered && <Check size={12} aria-hidden="true" />}
+          {answered ? "Answered" : "Unanswered"}
+        </span>
+      </div>
+    </li>
+  );
+});
+
 export function PracticeRunner({
   sessionId,
   draftKey,
@@ -54,6 +156,7 @@ export function PracticeRunner({
   timed,
   expiresAt,
   questions,
+  mode = timed ? "STANDARD" : "REVIEW",
 }: PracticeRunnerProps) {
   const deadline = new Date(expiresAt).getTime();
 
@@ -63,6 +166,7 @@ export function PracticeRunner({
     timed ? Math.ceil((deadline - serverNow) / 1000) : 0,
   );
   const [ready, setReady] = useState(false);
+  const [activeQuestion, setActiveQuestion] = useState(questions[0]?.id);
   const [storageAvailable, setStorageAvailable] = useState(true);
   const [phase, setPhase] = useState<
     "ready" | "submitting" | "recovering" | "failed" | "saved"
@@ -108,7 +212,7 @@ export function PracticeRunner({
     };
   }, [draftKey, questions]);
 
-  function updateAnswer(id: string, value: string) {
+  const updateAnswer = useCallback((id: string, value: string) => {
     if (
       !validPracticeAnswer(value) ||
       inFlight.current ||
@@ -124,7 +228,7 @@ export function PracticeRunner({
     } catch {
       setStorageAvailable(false);
     }
-  }
+  }, [draftKey, timeUp]);
 
   useEffect(() => {
     if (storageAvailable || phase === "saved") return;
@@ -217,11 +321,11 @@ export function PracticeRunner({
     };
   }, [draftKey, finish, sessionId]);
 
-  const submit = useCallback(async () => {
+  const submit = useCallback(async (retry = false) => {
     if (!ready || inFlight.current || confirmed.current) return;
     inFlight.current = true;
     setPhase("submitting");
-    setMessage("Submitting answers…");
+    setMessage(retry ? "Retrying submission…" : "Submitting answers…");
     const payload = questions.map((q) => {
       const raw = answersRef.current[q.id];
       return { id: q.id, answer: raw && raw !== "-" ? Number(raw) : null };
@@ -286,141 +390,102 @@ export function PracticeRunner({
     };
   }, [deadline, phase, ready, serverNow, submit, timed]);
 
-  const lowTime = timed && secondsLeft <= 10;
-  const answeredCount = questions.filter(({ id }) => {
-    const value = answers[id];
-    return value && value !== "-";
-  }).length;
+  const lowTime = timed && secondsLeft > 0 && secondsLeft <= 10;
+  const answeredCount = questions.filter(({ id }) => isAnswered(answers[id])).length;
+  const unansweredCount = questions.length - answeredCount;
+  const statusMessage = message || (timeUp ? "Time is up. Saving your result." : "");
+  const answersDisabled = !ready || busy || timeUp || phase === "saved";
 
   return (
-    <div>
-      <div
-        className={cn("sv-session-strip", lowTime && "sv-session-strip-urgent")}
-      >
-        <div>
-          <span className="sv-kicker">Answered</span>
-          <strong>
-            {answeredCount} / {questions.length}
-          </strong>
+    <div className="assessment-player" data-mode={mode}>
+      <div className="assessment-toolbar" data-urgent={lowTime || timeUp}>
+        <div className="assessment-progress">
+          <strong>{answeredCount} / {questions.length} <span>answered</span></strong>
+          <progress aria-label="Answered questions" value={answeredCount} max={Math.max(1, questions.length)} />
+          <span className="sr-only">{unansweredCount} unanswered</span>
         </div>
-        {timed && (
-          <div>
-            <span className="sv-kicker">Time left</span>
-            <strong role="timer" aria-label="Time left">
-              {formatClock(secondsLeft)}
-            </strong>
-          </div>
-        )}
-        <span role="status" className="sr-only">
-          {lowTime ? "Ten seconds or less remain." : ""}
-        </span>
+        <PracticeCountdown secondsLeft={secondsLeft} timed={timed} />
+        <Button type="button" variant="ghost" className="assessment-jump" disabled={busy || phase === "saved"}
+          onClick={() => {
+            const submitButton = document.getElementById("assessment-submit");
+            submitButton?.focus({ preventScroll: true });
+            submitButton?.scrollIntoView?.({ block: "center", behavior: "instant" });
+          }}
+        >
+          <ArrowDown size={16} aria-hidden="true" /><span>Go to submit</span>
+        </Button>
       </div>
-
-      <p
-        role={phase === "failed" ? "alert" : "status"}
-        className="my-3 text-sm"
-      >
-        {message || (timeUp ? "Time is up. Saving your result." : "")}
-      </p>
+      <span role="status" className="sr-only">{lowTime ? "Ten seconds or less remain." : ""}</span>
+      <div role={phase === "failed" ? "alert" : "status"} className={cn("assessment-receipt", !statusMessage && "sr-only")} data-phase={phase}>
+        {phase === "failed" && <CircleAlert size={19} aria-hidden="true" />}
+        {statusMessage}
+      </div>
       {!storageAvailable && (
-        <p role="status" className="my-3 text-sm">
-          This browser cannot save a draft. Keep this page open until you
-          submit.
-        </p>
+        <p role="status" className="assessment-storage">This browser cannot save a draft. Keep this page open until you submit.</p>
       )}
-      {timed && !timeUp && (
-        <p className="mb-3 text-sm text-muted-foreground">
-          Leaving this page does not pause the timer.
-        </p>
-      )}
+
+      <details className="assessment-navigation" open={questions.length <= 20}>
+        <summary>Jump to a question <span>{unansweredCount} unanswered</span></summary>
+        <nav aria-label="Questions" className="assessment-question-grid">
+          {questions.map(question => {
+            const answered = isAnswered(answers[question.id]);
+            return (
+              <button key={question.id} type="button"
+                aria-label={`Question ${question.index + 1}, ${answered ? "answered" : "unanswered"}`}
+                aria-current={activeQuestion === question.id ? "step" : undefined}
+                data-answered={answered}
+                disabled={phase === "saved"}
+                onClick={() => {
+                  setActiveQuestion(question.id);
+                  focusAnswer(question.id);
+                }}
+              >
+                {question.index + 1}
+                {answered && <Check size={11} className="assessment-nav-check" aria-hidden="true" />}
+              </button>
+            );
+          })}
+        </nav>
+      </details>
       <form
         aria-busy={busy}
         onSubmit={(e) => {
           e.preventDefault();
-          submit();
+          void submit(phase === "failed");
         }}
       >
-        <ol className="sv-question-list">
-          {questions.map((q) => {
-            const inputId = `answer-${q.id}`;
-            return (
-              <li key={q.id}>
-                <div className="sv-question">
-                  <span className="sv-question-expression">
-                    <span className="sv-question-index">{q.index + 1}.</span>
-                    {q.prompt} =
-                  </span>
-                  <div className="sv-question-field">
-                    <Label htmlFor={inputId} className="sr-only">
-                      Answer for question {q.index + 1}: {q.prompt}
-                    </Label>
-                    <div className="sv-answer-controls">
-                      <input
-                        id={inputId}
-                        type="text"
-                        inputMode="numeric"
-                        autoComplete="off"
-                        enterKeyHint={
-                          q.index < questions.length - 1 ? "next" : "done"
-                        }
-                        value={answers[q.id] ?? ""}
-                        disabled={!ready || busy || timeUp || phase === "saved"}
-                        onChange={(event) =>
-                          updateAnswer(q.id, event.target.value)
-                        }
-                        onKeyDown={(event) => {
-                          if (
-                            event.key !== "Enter" ||
-                            event.nativeEvent.isComposing
-                          )
-                            return;
-                          event.preventDefault();
-                          const next = questions[q.index + 1];
-                          if (next)
-                            document
-                              .getElementById(`answer-${next.id}`)
-                              ?.focus();
-                          else event.currentTarget.blur();
-                        }}
-                        className="sv-answer-input"
-                      />
-                      <Button
-                        type="button"
-                        variant="outline"
-                        aria-label={`Change sign for answer ${q.index + 1}`}
-                        disabled={!ready || busy || timeUp || phase === "saved"}
-                        onClick={() => {
-                          const value = answersRef.current[q.id] ?? "";
-                          updateAnswer(
-                            q.id,
-                            value.startsWith("-")
-                              ? value.slice(1)
-                              : `-${value}`,
-                          );
-                          document.getElementById(inputId)?.focus();
-                        }}
-                      >
-                        ±
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              </li>
-            );
-          })}
+        <ol className="assessment-question-list">
+          {questions.map((question, position) => (
+            <PracticeQuestion
+              key={question.id}
+              question={question}
+              nextId={questions[position + 1]?.id}
+              active={question.id === activeQuestion}
+              value={answers[question.id] ?? ""}
+              disabled={answersDisabled}
+              onFocus={setActiveQuestion}
+              onAnswer={updateAnswer}
+            />
+          ))}
         </ol>
-
-        <div className="mt-6 flex justify-end">
+        <div className="assessment-submit-bar">
+          <div>
+            <strong>{unansweredCount ? `${unansweredCount} unanswered` : "All questions answered"}</strong>
+            <p>{phase === "failed"
+              ? "Reconnect to submit the answers on this page."
+              : timed ? "Leaving this page does not pause the timer." : "Submit when you’re ready."}</p>
+          </div>
           {phase === "saved" ? (
-            <Button asChild>
+            <Button asChild className="assessment-main-action">
               <a href={practiceResultHref(sessionId)}>Open saved result</a>
             </Button>
           ) : (
             <Button
               type="submit"
               size="lg"
+              id="assessment-submit"
               disabled={!ready || busy}
-              className="w-full sm:w-auto"
+              className="assessment-main-action"
             >
               {busy
                 ? phase === "recovering"

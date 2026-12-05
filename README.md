@@ -82,6 +82,8 @@ npm run start
 | Doc | Purpose |
 | --- | ------- |
 | [docs/PHASE2.md](docs/PHASE2.md) | Phase 2 scope, architecture, QA checklist |
+| [docs/SWIFTMATH_PROGRESS.md](docs/SWIFTMATH_PROGRESS.md) | Mathematics Atelier V4 progress and approval record |
+| [docs/SWIFTMATH_HANDOVER.md](docs/SWIFTMATH_HANDOVER.md) | Current closeout, limitations, and evidence links |
 | [docs/SUPER_ADMIN_RUNBOOK.md](docs/SUPER_ADMIN_RUNBOOK.md) | Platform operator guide |
 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Staging/production deploy |
 

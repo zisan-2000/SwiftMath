@@ -4,6 +4,7 @@ import { X } from "lucide-react";
 
 import { PlatformLogo } from "@/components/brand/platform-logo";
 import { APP_NAME } from "@/lib/constants";
+import type { PracticeMode } from "@/lib/generated/prisma/enums";
 
 interface PracticeFocusShellProps {
   /** White-label institute name. */
@@ -19,6 +20,7 @@ interface PracticeFocusShellProps {
   /** Exit control label — hidden mid-exam to discourage accidental leaving. */
   exitLabel?: string;
   skipLabel?: string;
+  assessment?: { mode: PracticeMode; label: string };
   children: ReactNode;
 }
 
@@ -35,10 +37,11 @@ export function PracticeFocusShell({
   exitHref,
   exitLabel = "Exit",
   skipLabel = "Skip to questions",
+  assessment,
   children,
 }: PracticeFocusShellProps) {
   return (
-    <div className="sv-focus atelier-theme atelier-focus flex min-h-svh flex-col">
+    <div className="sv-focus atelier-theme atelier-focus flex min-h-svh flex-col" data-assessment-mode={assessment?.mode}>
       <a
         href="#practice-main"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-ring"
@@ -93,6 +96,7 @@ export function PracticeFocusShell({
       >
         <div className="mx-auto w-full max-w-3xl">
           <div className="mb-6">
+            {assessment && <p className="assessment-mode-label">{assessment.label}</p>}
             <h1 className="sv-focus-title">{title}</h1>
             <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>
           </div>

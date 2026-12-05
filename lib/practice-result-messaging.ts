@@ -7,8 +7,6 @@ export interface PracticeResultContext {
   isChallenge: boolean;
   isExam: boolean;
   leveledUp: boolean;
-  passAccuracy: number;
-  accuracy: number;
   levelName: string;
 }
 
@@ -51,19 +49,15 @@ export function getPracticeResultMessaging(
     if (ctx.expired) {
       return {
         headline: "Exam time ran out",
-        body: `You stay on ${ctx.levelName}. This scheduled exam allows one attempt — use practice to prepare for the next one.`,
+        body: "Time ended on this attempt. Use practice to prepare for the next exam.",
         primaryActionLabel: "Back to home",
         showRetryPrompt: true,
       };
     }
 
-    const shortOf = Math.max(0, ctx.passAccuracy - ctx.accuracy);
     return {
       headline: "Exam not passed",
-      body:
-        shortOf > 0
-          ? `You scored ${ctx.accuracy}% but needed ${ctx.passAccuracy}%. You stay on ${ctx.levelName} — practice more before the next exam.`
-          : `You stay on ${ctx.levelName}. This scheduled exam allows one attempt.`,
+      body: "Review your answers to see where to practise before the next exam.",
       primaryActionLabel: "Back to home",
       showRetryPrompt: true,
     };
@@ -72,7 +66,7 @@ export function getPracticeResultMessaging(
   if (ctx.isChallenge && ctx.passed) {
     return {
       headline: "Challenge cleared!",
-      body: `You hit the tougher ${ctx.passAccuracy}% bar in time. Your level stays the same — use standard practice to level up.`,
+      body: "You cleared this challenge in time. Use Standard Practice to work toward level progression.",
       primaryActionLabel: "Challenge again",
       showRetryPrompt: false,
     };
@@ -82,19 +76,15 @@ export function getPracticeResultMessaging(
     if (ctx.expired) {
       return {
         headline: "Challenge time ran out",
-        body: `You stay on ${ctx.levelName}. Challenge mode uses a shorter timer and does not level you up.`,
+        body: "Time ended on this challenge. Review your answers before your next timed set.",
         primaryActionLabel: "Try challenge again",
         showRetryPrompt: true,
       };
     }
 
-    const shortOf = Math.max(0, ctx.passAccuracy - ctx.accuracy);
     return {
       headline: "Challenge not cleared",
-      body:
-        shortOf > 0
-          ? `You scored ${ctx.accuracy}% but need ${ctx.passAccuracy}% for this challenge. Your level is unchanged.`
-          : `You stay on ${ctx.levelName}. Challenge mode does not change your level.`,
+      body: "Review your answers to see where to improve on your next challenge.",
       primaryActionLabel: "Try challenge again",
       showRetryPrompt: true,
     };
@@ -103,8 +93,8 @@ export function getPracticeResultMessaging(
   if (ctx.leveledUp) {
     return {
       headline: "You passed!",
-      body: "You met the pass mark and unlocked the next level.",
-      primaryActionLabel: "Practice at new level",
+      body: "This attempt advanced your practice level.",
+      primaryActionLabel: "Continue practice",
       showRetryPrompt: false,
     };
   }
@@ -121,20 +111,15 @@ export function getPracticeResultMessaging(
   if (ctx.expired) {
     return {
       headline: "Time ran out",
-      body: `You stay on ${ctx.levelName}. Submit faster next time — you need ${ctx.passAccuracy}% to pass.`,
+      body: "Time ended on this attempt. Review your answers before your next timed set.",
       primaryActionLabel: "Try again",
       showRetryPrompt: true,
     };
   }
 
-  const shortOf = Math.max(0, ctx.passAccuracy - ctx.accuracy);
-
   return {
     headline: "Not passed yet",
-    body:
-      shortOf > 0
-        ? `You scored ${ctx.accuracy}% but need ${ctx.passAccuracy}% to pass. You stay on ${ctx.levelName} — try again when you're ready.`
-        : `You stay on ${ctx.levelName}. Try again when you're ready.`,
+    body: "Review your answers to see where to practise before trying again.",
     primaryActionLabel: "Try again",
     showRetryPrompt: true,
   };
