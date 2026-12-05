@@ -16,6 +16,8 @@ import { SidebarNav, SidebarNavWithBadges } from "@/components/nav/sidebar-nav";
 import { MobileNav } from "@/components/nav/mobile-nav";
 import { NotificationSyncProvider } from "@/components/nav/notification-sync-provider";
 import { StudentBottomNav } from "@/components/student/student-bottom-nav";
+import { StudentHeader } from "@/components/student/v4/student-header";
+import { StudentNavigation } from "@/components/student/v4/student-navigation";
 
 interface AppShellProps {
   /** The signed-in user, already fetched + authorised by the page. */
@@ -77,7 +79,7 @@ export async function AppShell({
 
   const shell = (
     <div
-      className="app-shell flex min-h-svh"
+      className={cn("app-shell flex min-h-svh", useStudentPortal && "atelier-theme")}
       data-workspace={user.role.toLowerCase()}
       data-student-portal={useStudentPortal || undefined}
     >
@@ -88,7 +90,20 @@ export async function AppShell({
         Skip to main content
       </a>
 
-      <aside
+      {useStudentPortal ? (
+        <aside className="atelier-sidebar" aria-label="Student workspace">
+          <div className="atelier-sidebar-brand">
+            <Brand instituteName={instituteName} role={user.role} logoUrl={instituteLogoUrl} />
+            <svg className="atelier-brand-detail" viewBox="0 0 180 12" fill="none" aria-hidden="true">
+              <path d="M1 6h178" stroke="currentColor" />
+              <rect x="24" y="2" width="13" height="8" rx="4" fill="currentColor" />
+              <rect x="44" y="2" width="13" height="8" rx="4" fill="currentColor" />
+              <rect x="141" y="2" width="13" height="8" rx="4" fill="currentColor" />
+            </svg>
+          </div>
+          <StudentNavigation flashEnabled={showFlash} />
+        </aside>
+      ) : <aside
         aria-label="Primary navigation"
         className="app-sidebar sticky top-0 hidden h-svh w-60 shrink-0 flex-col border-r border-border lg:flex"
       >
@@ -111,16 +126,22 @@ export async function AppShell({
             <span className="flex-1">Your account</span>
             <ArrowUpRight className="size-3.5" aria-hidden="true" />
           </Link>
-          {!useStudentPortal && (
-            <p className="px-2 pt-3 text-[10px] tracking-wide text-muted-foreground">
-              SEFT Abacus · A little better, every day.
-            </p>
-          )}
+          <p className="px-2 pt-3 text-[10px] tracking-wide text-muted-foreground">
+            SEFT Abacus · A little better, every day.
+          </p>
         </div>
-      </aside>
+      </aside>}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="app-topbar sticky top-0 z-30 flex h-[72px] items-center gap-2 border-b border-border px-4 backdrop-blur-xl sm:gap-3 lg:px-8">
+        {useStudentPortal ? (
+          <StudentHeader
+            instituteName={instituteName}
+            instituteLogoUrl={instituteLogoUrl}
+            studentName={user.name}
+            flashEnabled={showFlash}
+            title={title}
+          />
+        ) : <header className="app-topbar sticky top-0 z-30 flex h-[72px] items-center gap-2 border-b border-border px-4 backdrop-blur-xl sm:gap-3 lg:px-8">
           <MobileNav
             role={user.role}
             instituteName={instituteName}
@@ -155,7 +176,7 @@ export async function AppShell({
           <div className="ml-auto flex items-center gap-2">
             <HeaderActions user={user} />
           </div>
-        </header>
+        </header>}
         <div id="app-update-notice" className="print:hidden" />
 
         <main

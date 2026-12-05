@@ -29,7 +29,7 @@ interface NotificationSyncState {
   hasPendingExam: boolean;
   hasNewUnread: boolean;
   navBadges: NavBadgeMap;
-  refresh: () => Promise<void>;
+  refresh: () => Promise<boolean>;
   decrementUnread: () => void;
 }
 
@@ -146,17 +146,18 @@ export function NotificationSyncProvider({
   );
 
   const refresh = useCallback(async () => {
-    if (!enabled) return;
+    if (!enabled) return false;
 
     try {
       const response = await fetch("/api/notifications/summary", {
         cache: "no-store",
       });
-      if (!response.ok) return;
+      if (!response.ok) return false;
       const data = (await response.json()) as NotificationSummaryPayload;
       applySummary(data);
+      return true;
     } catch {
-      // Ignore transient network errors — next poll will retry.
+      return false;
     }
   }, [applySummary, enabled]);
 

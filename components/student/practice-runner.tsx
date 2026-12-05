@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 
 import {
   getPracticeSubmissionStatusAction,
@@ -12,6 +11,13 @@ import {
   savePracticeDraft,
   validPracticeAnswer,
 } from "@/lib/student-practice-draft";
+import {
+  isSavedPracticeStatus,
+  openSavedPracticeResult,
+  practiceResultHref,
+  reconcilePracticeSubmission,
+  type SavedPracticeStatus,
+} from "@/lib/student-practice-submission";
 import { markFirstPracticeCompleted } from "@/lib/pwa";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -49,7 +55,6 @@ export function PracticeRunner({
   expiresAt,
   questions,
 }: PracticeRunnerProps) {
-  const router = useRouter();
   const deadline = new Date(expiresAt).getTime();
 
   const [answers, setAnswers] = useState<Record<string, string>>({});
@@ -65,6 +70,9 @@ export function PracticeRunner({
   const [message, setMessage] = useState("");
   const inFlight = useRef(false);
   const confirmed = useRef(false);
+  const mounted = useRef(false);
+  const checkingStatus = useRef(false);
+  const completionChannel = useRef<BroadcastChannel | null>(null);
   const autoAttempted = useRef(false);
   const deadlineAnchor = useRef(0);
   const tabBlurCountRef = useRef(0);
@@ -74,7 +82,7 @@ export function PracticeRunner({
   useEffect(() => {
     let active = true;
     queueMicrotask(() => {
-      if (!active) return;
+      if (!active || confirmed.current) return;
       try {
         const restored = readPracticeDraft(
           sessionStorage,
@@ -121,7 +129,7 @@ export function PracticeRunner({
   useEffect(() => {
     if (storageAvailable || phase === "saved") return;
     const warn = (event: BeforeUnloadEvent) => {
-      if (Object.values(answersRef.current).some(Boolean))
+      if (!confirmed.current && Object.values(answersRef.current).some(Boolean))
         event.preventDefault();
     };
     window.addEventListener("beforeunload", warn);
@@ -147,6 +155,68 @@ export function PracticeRunner({
     return () => viewport.removeEventListener("resize", keepAnswerVisible);
   }, []);
 
+  const finish = useCallback((status: SavedPracticeStatus, alreadySubmitted = false) => {
+    if (confirmed.current) return;
+    confirmed.current = true;
+    try {
+      sessionStorage.removeItem(draftKey);
+      markFirstPracticeCompleted();
+    } catch {
+      // Storage can be unavailable independently of the saved result.
+    }
+    completionChannel.current?.postMessage("saved");
+    if (!mounted.current) return;
+    setPhase("saved");
+    setMessage(
+      status === "EXPIRED"
+        ? "Time expired. The server has saved your result."
+        : alreadySubmitted
+          ? "This session was already submitted. Opening your saved result."
+          : "Answers submitted. Opening your result.",
+    );
+    openSavedPracticeResult(sessionId);
+  }, [draftKey, sessionId]);
+
+  useEffect(() => {
+    mounted.current = true;
+    const channel = typeof BroadcastChannel === "undefined"
+      ? null
+      : new BroadcastChannel(draftKey);
+    completionChannel.current = channel;
+
+    async function checkCompletion() {
+      if (inFlight.current || confirmed.current || checkingStatus.current) return;
+      checkingStatus.current = true;
+      try {
+        const status = await getPracticeSubmissionStatusAction(sessionId);
+        if (mounted.current && isSavedPracticeStatus(status)) finish(status, true);
+      } catch {
+        // A missed status check does not change the draft or start a submission.
+      } finally {
+        checkingStatus.current = false;
+      }
+    }
+    function onCompletionMessage(event: MessageEvent) {
+      if (event.data === "saved") void checkCompletion();
+    }
+    function onRestore(event: PageTransitionEvent) {
+      if (event.persisted) void checkCompletion();
+    }
+
+    channel?.addEventListener("message", onCompletionMessage);
+    window.addEventListener("focus", checkCompletion);
+    window.addEventListener("online", checkCompletion);
+    window.addEventListener("pageshow", onRestore);
+    return () => {
+      mounted.current = false;
+      completionChannel.current = null;
+      channel?.close();
+      window.removeEventListener("focus", checkCompletion);
+      window.removeEventListener("online", checkCompletion);
+      window.removeEventListener("pageshow", onRestore);
+    };
+  }, [draftKey, finish, sessionId]);
+
   const submit = useCallback(async () => {
     if (!ready || inFlight.current || confirmed.current) return;
     inFlight.current = true;
@@ -157,42 +227,30 @@ export function PracticeRunner({
       return { id: q.id, answer: raw && raw !== "-" ? Number(raw) : null };
     });
 
-    function finish(status: string, alreadySubmitted = false) {
-      confirmed.current = true;
-      try {
-        sessionStorage.removeItem(draftKey);
-        markFirstPracticeCompleted();
-      } catch {
-        // Storage restrictions cannot block the official result.
-      }
-      setPhase("saved");
-      setMessage(
-        status === "EXPIRED"
-          ? "Time expired. The server has saved your result."
-          : alreadySubmitted
-            ? "This session was already submitted. Opening your saved result."
-            : "Answers submitted. Opening your result.",
-      );
-      router.refresh();
-    }
-
     try {
-      const result = await submitSessionAction(sessionId, payload, {
-        tabBlurCount: tabBlurCountRef.current,
-      });
-      finish(result.status, result.alreadySubmitted);
-    } catch {
-      setPhase("recovering");
-      setMessage("Checking whether the server received your answers…");
       try {
-        const status = await getPracticeSubmissionStatusAction(sessionId);
-        if (status === "COMPLETED" || status === "EXPIRED") {
-          finish(status, true);
+        const result = await submitSessionAction(sessionId, payload, {
+          tabBlurCount: tabBlurCountRef.current,
+        });
+        if (isSavedPracticeStatus(result.status)) {
+          finish(result.status, result.alreadySubmitted);
           return;
         }
       } catch {
-        // An offline status check is inconclusive, so retain the draft.
+        // The action may have committed even if the response was lost.
       }
+      if (!mounted.current || confirmed.current) return;
+      setPhase("recovering");
+      setMessage("Checking whether the server received your answers…");
+      const status = await reconcilePracticeSubmission(
+        () => getPracticeSubmissionStatusAction(sessionId),
+        () => mounted.current && !confirmed.current,
+      );
+      if (status) {
+        finish(status, true);
+        return;
+      }
+      if (!mounted.current || confirmed.current) return;
       setPhase("failed");
       setMessage(
         "Submission could not be confirmed. Your answers are still here. Reconnect and retry.",
@@ -200,7 +258,7 @@ export function PracticeRunner({
     } finally {
       inFlight.current = false;
     }
-  }, [ready, questions, draftKey, router, sessionId]);
+  }, [ready, questions, finish, sessionId]);
 
   useEffect(() => {
     if (!timed || !ready || phase === "saved") return;
@@ -354,8 +412,8 @@ export function PracticeRunner({
 
         <div className="mt-6 flex justify-end">
           {phase === "saved" ? (
-            <Button type="button" onClick={() => router.refresh()}>
-              Open saved result
+            <Button asChild>
+              <a href={practiceResultHref(sessionId)}>Open saved result</a>
             </Button>
           ) : (
             <Button

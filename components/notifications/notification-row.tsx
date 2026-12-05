@@ -23,7 +23,7 @@ import {
 import type { NotificationListItem } from "@/lib/notifications";
 import { markNotificationReadAction } from "@/app/notifications/actions";
 import { Badge } from "@/components/ui/badge";
-import { formatDhakaDateTime } from "@/lib/dhaka-date-time";
+import { formatDhakaDateTime, formatDhakaRecentTime } from "@/lib/dhaka-date-time";
 
 const ICONS: Record<NotificationIconKey, LucideIcon> = {
   exam: ClipboardCheck,
@@ -42,12 +42,16 @@ export function NotificationRow({
   studentInbox = false,
   studentTime = false,
   onRead,
+  previewAt,
+  onNavigate,
 }: {
   item: NotificationListItem;
   compact?: boolean;
   studentInbox?: boolean;
   studentTime?: boolean;
   onRead?: () => void;
+  previewAt?: number;
+  onNavigate?: () => void;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -68,6 +72,8 @@ export function NotificationRow({
     <Link
       href={item.href}
       onClick={handleNavigate}
+      onNavigate={onNavigate}
+      data-preview-unread={previewAt !== undefined ? unread : undefined}
       data-inbox-unread={studentInbox ? unread : undefined}
       className={cn(
         "block transition-colors hover:bg-accent/50",
@@ -96,6 +102,7 @@ export function NotificationRow({
                     aria-hidden
                   />
                 )}
+                {previewAt !== undefined && unread && <span className="sr-only">Unread</span>}
                 <p
                   className={cn(
                     "text-sm text-foreground",
@@ -116,8 +123,10 @@ export function NotificationRow({
               <time
                 className="text-xs text-muted-foreground"
                 dateTime={item.createdAt.toISOString()}
+                title={previewAt !== undefined ? formatDhakaDateTime(item.createdAt) : undefined}
               >
-                {studentTime ? formatDhakaDateTime(item.createdAt) : formatNotificationTimestamp(item.createdAt)}
+                {previewAt !== undefined ? formatDhakaRecentTime(item.createdAt, previewAt) :
+                  studentTime ? formatDhakaDateTime(item.createdAt) : formatNotificationTimestamp(item.createdAt)}
               </time>
               {studentInbox && unread && (
                 <span className="sv-unread-label">Unread</span>

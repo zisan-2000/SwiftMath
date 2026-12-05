@@ -41,16 +41,19 @@ export function Brand({
   role,
   logoUrl,
   className,
+  onNavigate,
 }: {
   instituteName: string;
   role: Role;
   /** Optional white-label logo URL; falls back to the platform glyph. */
   logoUrl?: string | null;
   className?: string;
+  onNavigate?: () => void;
 }) {
   return (
     <Link
       href={roleHomePath(role)}
+      onNavigate={onNavigate}
       aria-label={`${instituteName} ${APP_NAME}`}
       className={cn(
         "flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",

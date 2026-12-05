@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 
 import { PracticeMode } from "@/lib/generated/prisma/enums";
 import { PERMISSIONS } from "@/lib/permissions";
-import { requirePermission } from "@/lib/session";
+import { requirePermission, requireUser } from "@/lib/session";
 import {
   startPracticeSession,
   submitPracticeSession,
@@ -15,6 +15,7 @@ import {
 import { LevelAccessError } from "@/server/level-access";
 import { InsufficientBankError } from "@/lib/question-bank";
 import { prisma } from "@/lib/prisma";
+import { can } from "@/server/permissions";
 
 /** Parse the optional mode field from a start-practice form. */
 function parsePracticeMode(formData: FormData): PracticeMode {
@@ -74,9 +75,11 @@ export async function submitSessionAction(
   return result;
 }
 
-/** Reconcile a lost response without grading again or returning question data. */
+/** Read a receipt for reconciliation or another open tab, without grading again. */
 export async function getPracticeSubmissionStatusAction(sessionId: string) {
-  const student = await requirePermission(PERMISSIONS.STUDENT_PRACTICE_SUBMIT);
+  const student = await requireUser();
+  // A passive receipt check must not take over the runner's navigation.
+  if (!(await can(student, PERMISSIONS.STUDENT_PRACTICE_SUBMIT))) return null;
   const session = await prisma.practiceSession.findFirst({
     where: {
       id: sessionId,

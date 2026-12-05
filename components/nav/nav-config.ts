@@ -66,13 +66,13 @@ export const NAV_ITEMS: Record<Role, NavItem[]> = {
     { href: "/teacher/reports", label: "Reports", icon: ScrollText },
   ],
   STUDENT: [
-    { href: "/student/flash-anzan", label: "Flash Anzan", icon: Brain },
     { href: "/student", label: "Home", icon: Home },
-    { href: "/student/practice", label: "Practice", icon: Brain },
+    { href: "/student/practice", label: "Practice", icon: Layers },
+    { href: "/student/flash-anzan", label: "Flash Anzan", icon: Brain },
     { href: "/student/homework", label: "Homework", icon: BookMarked },
-    { href: "/student/notifications", label: "Notifications", icon: Bell },
     { href: "/student/ranking", label: "Ranking", icon: Trophy },
-    { href: "/student/help/install", label: "Get app", icon: Smartphone },
+    { href: "/student/notifications", label: "Notifications", icon: Bell },
+    { href: "/student/help/install", label: "Get the app", icon: Smartphone },
   ],
 };
 

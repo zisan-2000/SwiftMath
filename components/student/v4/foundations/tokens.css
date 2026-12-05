@@ -1,0 +1,65 @@
+.atelier-theme {
+  color-scheme: light;
+  --v4-canvas: #f7f7fb;
+  --v4-surface: #fff;
+  --v4-raised: #f0eef8;
+  --v4-ink: #1c1930;
+  --v4-muted: #56536a;
+  --v4-line: #dcd9e6;
+  --v4-action: color-mix(in srgb, var(--v4-brand) 32%, #24203b);
+  --v4-on-action: #fff;
+  --v4-focus: #7154c5;
+  --v4-tint: color-mix(in srgb, var(--v4-brand) 9%, var(--v4-surface));
+  --v4-mint: #dff3e9;
+  --v4-on-mint: #16523e;
+  --v4-gold: #faedce;
+  --v4-on-gold: #6e4608;
+  --v4-info: #eae8fb;
+  --v4-on-info: #403277;
+  --v4-danger: #fce9e9;
+  --v4-on-danger: #852727;
+  --v4-art-frame: #302451;
+  --v4-art-lilac: #dacdf4;
+  --v4-art-line: #57447b;
+  --v4-art-mint: #a7d9c2;
+  --v4-art-gold: #ffd082;
+  --v4-chart: #7560bc;
+  --v4-radius: .875rem;
+  --v4-radius-large: 1.45rem;
+  --v4-gutter: clamp(1rem, 3vw, 3rem);
+  --v4-focus-width: 44rem;
+  --v4-content-width: 90rem;
+  --v4-font: var(--font-geist-sans, system-ui), "Noto Sans Bengali", sans-serif;
+  --v4-number: var(--font-geist-mono, monospace), ui-monospace, monospace;
+  --v4-display: var(--v4-font);
+  --v4-press: 120ms;
+  --v4-feedback: 180ms;
+  --v4-surface-time: 240ms;
+  --v4-progress-time: 480ms;
+  --v4-reward-time: 700ms;
+  --v4-ease: cubic-bezier(.22, 1, .36, 1);
+}
+
+.atelier-theme[data-v4-theme="dark"][data-concept],
+.dark .atelier-theme:not([data-v4-theme]) {
+  color-scheme: dark;
+  --v4-canvas: #191726;
+  --v4-surface: #211e31;
+  --v4-raised: #2a2640;
+  --v4-ink: #fbf8ff;
+  --v4-muted: #c7c0d4;
+  --v4-line: #514967;
+  --v4-action: color-mix(in srgb, var(--v4-brand) 24%, #f4eaff);
+  --v4-on-action: #1c172c;
+  --v4-focus: #cbbbff;
+  --v4-mint: #203d35;
+  --v4-on-mint: #baf3d7;
+  --v4-gold: #47351e;
+  --v4-on-gold: #ffe0a2;
+  --v4-info: #39325b;
+  --v4-on-info: #e7ddff;
+  --v4-danger: #4c2934;
+  --v4-on-danger: #ffc7ca;
+  --v4-art-line: #aa91db;
+  --v4-chart: #c7aef7;
+}

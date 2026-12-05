@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ChevronDown, LogOut, User as UserIcon } from "lucide-react";
+import { ChevronDown, LogOut, Moon, Smartphone, Sun, User as UserIcon } from "lucide-react";
+import { useTheme } from "next-themes";
 
 import { signOut } from "@/lib/auth-client";
 import { clearPracticeDrafts } from "@/lib/student-practice-draft";
@@ -26,18 +27,14 @@ function initials(name: string): string {
   return (parts[0]![0]! + parts[parts.length - 1]![0]!).toUpperCase();
 }
 
-/**
- * Avatar + name button that opens a menu with account settings and sign-out.
- * Sign-out runs client-side then bounces to the login page.
- */
-export function UserMenu({ user }: { user: { name: string; role: Role } }) {
+export function useUserSignOut(role: Role) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
 
   async function handleSignOut() {
     setBusy(true);
     await signOut();
-    if (user.role === "STUDENT") {
+    if (role === "STUDENT") {
       try {
         clearPracticeDrafts(sessionStorage);
       } catch {
@@ -47,17 +44,34 @@ export function UserMenu({ user }: { user: { name: string; role: Role } }) {
     router.replace("/login");
     router.refresh();
   }
+  return { busy, handleSignOut };
+}
+
+/** Shared account menu with the Student workspace’s additional shortcuts. */
+export function UserMenu({
+  user,
+  student = false,
+  container,
+}: {
+  user: { name: string; role: Role };
+  student?: boolean;
+  container?: HTMLElement | null;
+}) {
+  const { busy, handleSignOut } = useUserSignOut(user.role);
+  const { resolvedTheme, setTheme } = useTheme();
+  const dark = resolvedTheme === "dark";
 
   return (
-    <DropdownMenu>
+    <DropdownMenu modal={!student}>
       <DropdownMenuTrigger
         disabled={busy}
         aria-label={`Account menu for ${user.name}`}
         className={cn(
           "flex min-h-9 items-center gap-2 rounded-full py-1 pl-1 pr-2 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 sm:rounded-xl sm:py-1.5 sm:pl-2 sm:pr-3",
+          student && "atelier-profile-trigger",
         )}
       >
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground" aria-hidden="true">
           {initials(user.name)}
         </span>
         <span className="hidden min-w-0 sm:block">
@@ -70,9 +84,9 @@ export function UserMenu({ user }: { user: { name: string; role: Role } }) {
         </span>
         <ChevronDown className="hidden h-4 w-4 text-muted-foreground sm:block" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
+      <DropdownMenuContent align="end" sideOffset={student ? 8 : undefined} collisionPadding={student ? 12 : undefined} container={container} className={student ? "atelier-profile-menu" : "w-56"}>
         <DropdownMenuLabel>
-          <span className="block truncate text-sm font-medium text-foreground">
+          <span className={cn("block text-sm font-medium text-foreground", student ? "wrap-anywhere" : "truncate")}>
             {user.name}
           </span>
           <span className="block text-xs font-normal uppercase tracking-wide text-muted-foreground">
@@ -86,6 +100,15 @@ export function UserMenu({ user }: { user: { name: string; role: Role } }) {
             Account settings
           </Link>
         </DropdownMenuItem>
+        {student && <>
+          <DropdownMenuItem onSelect={() => setTheme(dark ? "light" : "dark")}>
+            {dark ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
+            {dark ? "Use light theme" : "Use dark theme"}
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild>
+            <Link href="/student/help/install"><Smartphone aria-hidden="true" />Get the app</Link>
+          </DropdownMenuItem>
+        </>}
         <DropdownMenuSeparator />
         <DropdownMenuItem
           onSelect={(event) => {

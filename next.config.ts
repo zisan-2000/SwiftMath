@@ -2,6 +2,10 @@ import { withSerwist } from "@serwist/turbopack";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Exclude development workbench routes and their fixtures from production builds.
+  ...(process.env.NODE_ENV === "development"
+    ? { pageExtensions: ["dev.tsx", "tsx", "ts", "jsx", "js"] }
+    : {}),
   env: {
     NEXT_PUBLIC_VERCEL_ENV: process.env.VERCEL_ENV ?? "development",
   },
