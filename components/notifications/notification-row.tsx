@@ -23,6 +23,7 @@ import {
 import type { NotificationListItem } from "@/lib/notifications";
 import { markNotificationReadAction } from "@/app/notifications/actions";
 import { Badge } from "@/components/ui/badge";
+import { formatDhakaDateTime } from "@/lib/dhaka-date-time";
 
 const ICONS: Record<NotificationIconKey, LucideIcon> = {
   exam: ClipboardCheck,
@@ -39,11 +40,13 @@ export function NotificationRow({
   item,
   compact = false,
   studentInbox = false,
+  studentTime = false,
   onRead,
 }: {
   item: NotificationListItem;
   compact?: boolean;
   studentInbox?: boolean;
+  studentTime?: boolean;
   onRead?: () => void;
 }) {
   const router = useRouter();
@@ -114,7 +117,7 @@ export function NotificationRow({
                 className="text-xs text-muted-foreground"
                 dateTime={item.createdAt.toISOString()}
               >
-                {formatNotificationTimestamp(item.createdAt)}
+                {studentTime ? formatDhakaDateTime(item.createdAt) : formatNotificationTimestamp(item.createdAt)}
               </time>
               {studentInbox && unread && (
                 <span className="sv-unread-label">Unread</span>

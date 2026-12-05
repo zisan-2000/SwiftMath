@@ -10,6 +10,8 @@ import { loadStudentPracticeSessionContext } from "@/server/student-page";
 import { StudentPageShell } from "@/components/student/student-page-shell";
 import { PracticeFocusShell } from "@/components/student/practice-focus-shell";
 import { PracticeRunner } from "@/components/student/practice-runner";
+import { ClearPracticeDraft } from "@/components/student/clear-practice-draft";
+import { practiceDraftKey } from "@/lib/student-practice-draft";
 import { LevelUpCelebration } from "@/components/student/level-up-celebration";
 import { PracticeRetryPrompt } from "@/components/student/practice-retry-prompt";
 import { Card, CardContent } from "@/components/ui/card";
@@ -27,8 +29,9 @@ export default async function PracticeSessionPage({
   params: Promise<{ sessionId: string }>;
 }) {
   const { sessionId } = await params;
-  const { student, institute, session } =
+  const { student, institute, session, serverNow } =
     await loadStudentPracticeSessionContext(sessionId);
+  const draftKey = practiceDraftKey(student.instituteId, student.id, session.id);
 
   const profile = await prisma.user.findUnique({
     where: { id: student.id },
@@ -69,7 +72,10 @@ export default async function PracticeSessionPage({
         exitLabel={isExam ? "Exit exam" : "Exit"}
       >
         <PracticeRunner
+          key={session.id}
           sessionId={session.id}
+          draftKey={draftKey}
+          serverNow={serverNow}
           timed={!isReview}
           expiresAt={session.expiresAt.toISOString()}
           questions={safeQuestions}
@@ -105,6 +111,7 @@ export default async function PracticeSessionPage({
       title="Results"
       subtitle={session.level.name}
     >
+      <ClearPracticeDraft draftKey={draftKey} />
       {session.leveledUp && (
         <LevelUpCelebration nextLevelName={profile?.currentLevel?.name} />
       )}

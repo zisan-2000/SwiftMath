@@ -209,7 +209,7 @@ export async function AppShell({
           </div>
         </main>
       </div>
-      {useStudentPortal && <StudentBottomNav />}
+      {useStudentPortal && <StudentBottomNav flashEnabled={showFlash} />}
     </div>
   );
 

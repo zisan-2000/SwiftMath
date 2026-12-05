@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { formatDhakaDateTime } from "@/lib/dhaka-date-time";
 import Link from "next/link";
 import { Lock, Play, RotateCcw, Search, Target, Zap } from "lucide-react";
 
@@ -322,7 +323,7 @@ export default async function PracticeHomePage({
                     {s.level.name} · {formatAttemptMode(s.mode)}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    {s.createdAt.toLocaleString()}
+                    {formatDhakaDateTime(s.createdAt)}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">

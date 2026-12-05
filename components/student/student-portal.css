@@ -222,6 +222,11 @@
     border-radius: 0.75rem;
     font-size: 0.75rem;
     font-weight: 620;
+    text-align: center;
+    line-height: 1.1;
+  }
+  .sv-dock[data-flash] {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 
   .sv-dock a[aria-current="page"] {
@@ -628,6 +633,19 @@
 }
 .sv-answer-input:disabled {
   opacity: 0.58;
+}
+.sv-answer-controls {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+}
+.sv-answer-controls button {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+}
+.sv-answer-input {
+  min-width: 0;
+  scroll-margin-block: 9rem 1rem;
 }
 .sv-session-result {
   background: var(--sv-wash);

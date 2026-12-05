@@ -158,7 +158,7 @@ async function page(route, cookie, label, expectedText) {
   const expected =
     expectedText ??
     (route.startsWith("/student")
-      ? "Your date-wise homework, uploads, results, and history."
+      ? 'id="homework-page-suggestions"'
       : "Choose a group to create schedules and review submissions.");
   check(
     label,

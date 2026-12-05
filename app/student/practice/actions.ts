@@ -14,10 +14,13 @@ import {
 } from "@/server/practice";
 import { LevelAccessError } from "@/server/level-access";
 import { InsufficientBankError } from "@/lib/question-bank";
+import { prisma } from "@/lib/prisma";
 
 /** Parse the optional mode field from a start-practice form. */
 function parsePracticeMode(formData: FormData): PracticeMode {
-  const raw = String(formData.get("mode") ?? "").trim().toLowerCase();
+  const raw = String(formData.get("mode") ?? "")
+    .trim()
+    .toLowerCase();
   if (raw === "review") return PracticeMode.REVIEW;
   if (raw === "challenge") return PracticeMode.CHALLENGE;
   return PracticeMode.STANDARD;
@@ -69,4 +72,18 @@ export async function submitSessionAction(
   revalidatePath("/student/practice");
   revalidatePath("/student");
   return result;
+}
+
+/** Reconcile a lost response without grading again or returning question data. */
+export async function getPracticeSubmissionStatusAction(sessionId: string) {
+  const student = await requirePermission(PERMISSIONS.STUDENT_PRACTICE_SUBMIT);
+  const session = await prisma.practiceSession.findFirst({
+    where: {
+      id: sessionId,
+      studentId: student.id,
+      instituteId: student.instituteId,
+    },
+    select: { status: true },
+  });
+  return session?.status ?? null;
 }

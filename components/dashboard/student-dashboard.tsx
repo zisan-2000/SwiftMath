@@ -134,7 +134,7 @@ export function StudentDashboard({
               <dd>{groupName ?? "Not assigned"}</dd>
             </div>
           </dl>
-          <div className="sv-next-action">{nextAction}</div>
+            <div id="pending-exam" className="sv-next-action scroll-mt-24">{nextAction}</div>
         </div>
         <div className="sv-hero-art">
           <AbacusIllustration />

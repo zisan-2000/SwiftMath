@@ -12,6 +12,7 @@ if (
     "server/homework-uploads.integration.test.ts",
     "server/group-assignments.integration.test.ts",
     "server/flash-anzan.integration.test.ts",
+    "server/student-practice.integration.test.ts",
   ].includes(suite)
 )
   throw new Error("Unknown isolated test suite.");

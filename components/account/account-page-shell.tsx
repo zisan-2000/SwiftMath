@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import { Role } from "@/lib/generated/prisma/enums";
 import { AppShell } from "@/components/app-shell";
+import { StudentPageShell } from "@/components/student/student-page-shell";
 import type { InstituteBranding } from "@/server/institute-branding";
 
 interface AccountPageShellProps {
@@ -22,6 +23,21 @@ export function AccountPageShell({
   actions,
   children,
 }: AccountPageShellProps) {
+  if (user.role === Role.STUDENT) {
+    return (
+      <div className="student-portal">
+        <StudentPageShell
+          user={user}
+          institute={institute}
+          title={title}
+          subtitle={subtitle}
+          actions={actions}
+        >
+          {children}
+        </StudentPageShell>
+      </div>
+    );
+  }
   const isSuper = user.role === Role.SUPER_ADMIN;
 
   return (

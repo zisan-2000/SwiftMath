@@ -3,7 +3,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
-import { submitSessionAction } from "@/app/student/practice/actions";
+import {
+  getPracticeSubmissionStatusAction,
+  submitSessionAction,
+} from "@/app/student/practice/actions";
+import {
+  readPracticeDraft,
+  savePracticeDraft,
+  validPracticeAnswer,
+} from "@/lib/student-practice-draft";
 import { markFirstPracticeCompleted } from "@/lib/pwa";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -17,6 +25,8 @@ interface RunnerQuestion {
 
 interface PracticeRunnerProps {
   sessionId: string;
+  draftKey: string;
+  serverNow: number;
   /** When false, no countdown or auto-submit (review mode). */
   timed: boolean;
   /** Server deadline (ISO). Ignored when `timed` is false. */
@@ -33,6 +43,8 @@ function formatClock(totalSeconds: number): string {
 
 export function PracticeRunner({
   sessionId,
+  draftKey,
+  serverNow,
   timed,
   expiresAt,
   questions,
@@ -41,62 +53,186 @@ export function PracticeRunner({
   const deadline = new Date(expiresAt).getTime();
 
   const [answers, setAnswers] = useState<Record<string, string>>({});
+  const answersRef = useRef<Record<string, string>>({});
   const [secondsLeft, setSecondsLeft] = useState(() =>
-    timed ? Math.round((deadline - Date.now()) / 1000) : 0,
+    timed ? Math.ceil((deadline - serverNow) / 1000) : 0,
   );
-  const [submitting, setSubmitting] = useState(false);
-  const submittedRef = useRef(false);
+  const [ready, setReady] = useState(false);
+  const [storageAvailable, setStorageAvailable] = useState(true);
+  const [phase, setPhase] = useState<
+    "ready" | "submitting" | "recovering" | "failed" | "saved"
+  >("ready");
+  const [message, setMessage] = useState("");
+  const inFlight = useRef(false);
+  const confirmed = useRef(false);
+  const autoAttempted = useRef(false);
+  const deadlineAnchor = useRef(0);
   const tabBlurCountRef = useRef(0);
+  const busy = phase === "submitting" || phase === "recovering";
+  const timeUp = timed && secondsLeft <= 0;
 
   useEffect(() => {
-    const onVisibilityChange = () => {
-      if (document.visibilityState === "hidden") {
-        tabBlurCountRef.current += 1;
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      try {
+        const restored = readPracticeDraft(
+          sessionStorage,
+          draftKey,
+          questions.map((q) => q.id),
+        );
+        answersRef.current = restored;
+        setAnswers(restored);
+        if (Object.values(restored).some(Boolean))
+          setMessage("Answers restored from this tab.");
+      } catch {
+        setStorageAvailable(false);
       }
+      setReady(true);
+    });
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") tabBlurCountRef.current += 1;
     };
     document.addEventListener("visibilitychange", onVisibilityChange);
-    return () =>
+    return () => {
+      active = false;
       document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [draftKey, questions]);
+
+  function updateAnswer(id: string, value: string) {
+    if (
+      !validPracticeAnswer(value) ||
+      inFlight.current ||
+      confirmed.current ||
+      timeUp
+    )
+      return;
+    const next = { ...answersRef.current, [id]: value };
+    answersRef.current = next;
+    setAnswers(next);
+    try {
+      savePracticeDraft(sessionStorage, draftKey, next);
+    } catch {
+      setStorageAvailable(false);
+    }
+  }
+
+  useEffect(() => {
+    if (storageAvailable || phase === "saved") return;
+    const warn = (event: BeforeUnloadEvent) => {
+      if (Object.values(answersRef.current).some(Boolean))
+        event.preventDefault();
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [storageAvailable, phase]);
+
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const keepAnswerVisible = () => {
+      const input = document.activeElement;
+      if (
+        !(input instanceof HTMLInputElement) ||
+        !input.classList.contains("sv-answer-input")
+      )
+        return;
+      const field = input.getBoundingClientRect();
+      if (field.bottom + 12 > viewport.offsetTop + viewport.height) {
+        input.scrollIntoView({ block: "center", behavior: "instant" });
+      }
+    };
+    viewport.addEventListener("resize", keepAnswerVisible);
+    return () => viewport.removeEventListener("resize", keepAnswerVisible);
   }, []);
 
   const submit = useCallback(async () => {
-    if (submittedRef.current) return;
-    submittedRef.current = true;
-    setSubmitting(true);
-
+    if (!ready || inFlight.current || confirmed.current) return;
+    inFlight.current = true;
+    setPhase("submitting");
+    setMessage("Submitting answers…");
     const payload = questions.map((q) => {
-      const raw = answers[q.id];
-      const value = raw !== undefined && raw.trim() !== "" ? Number(raw) : null;
-      return {
-        id: q.id,
-        answer: value !== null && Number.isFinite(value) ? value : null,
-      };
+      const raw = answersRef.current[q.id];
+      return { id: q.id, answer: raw && raw !== "-" ? Number(raw) : null };
     });
 
-    await submitSessionAction(sessionId, payload, {
-      tabBlurCount: tabBlurCountRef.current,
-    });
-    markFirstPracticeCompleted();
-    // The server flipped the session to COMPLETED/EXPIRED; re-render to results.
-    router.refresh();
-  }, [answers, questions, router, sessionId]);
+    function finish(status: string, alreadySubmitted = false) {
+      confirmed.current = true;
+      try {
+        sessionStorage.removeItem(draftKey);
+        markFirstPracticeCompleted();
+      } catch {
+        // Storage restrictions cannot block the official result.
+      }
+      setPhase("saved");
+      setMessage(
+        status === "EXPIRED"
+          ? "Time expired. The server has saved your result."
+          : alreadySubmitted
+            ? "This session was already submitted. Opening your saved result."
+            : "Answers submitted. Opening your result.",
+      );
+      router.refresh();
+    }
 
-  // Countdown; auto-submit when time runs out (timed sessions only).
+    try {
+      const result = await submitSessionAction(sessionId, payload, {
+        tabBlurCount: tabBlurCountRef.current,
+      });
+      finish(result.status, result.alreadySubmitted);
+    } catch {
+      setPhase("recovering");
+      setMessage("Checking whether the server received your answers…");
+      try {
+        const status = await getPracticeSubmissionStatusAction(sessionId);
+        if (status === "COMPLETED" || status === "EXPIRED") {
+          finish(status, true);
+          return;
+        }
+      } catch {
+        // An offline status check is inconclusive, so retain the draft.
+      }
+      setPhase("failed");
+      setMessage(
+        "Submission could not be confirmed. Your answers are still here. Reconnect and retry.",
+      );
+    } finally {
+      inFlight.current = false;
+    }
+  }, [ready, questions, draftKey, router, sessionId]);
+
   useEffect(() => {
-    if (!timed) return;
+    if (!timed || !ready || phase === "saved") return;
+    // The server supplies the original deadline and remaining time. Changes
+    // to the device clock cannot extend this countdown or the official window.
+    if (!deadlineAnchor.current)
+      deadlineAnchor.current = performance.now() + deadline - serverNow;
     const tick = () => {
-      const remaining = Math.round((deadline - Date.now()) / 1000);
+      const remaining = Math.ceil(
+        (deadlineAnchor.current - performance.now()) / 1000,
+      );
       setSecondsLeft(remaining);
-      if (remaining <= 0) submit();
+      if (remaining <= 0 && !autoAttempted.current) {
+        autoAttempted.current = true;
+        if (!inFlight.current) void submit();
+      }
     };
-    const id = setInterval(tick, 1000);
-    return () => clearInterval(id);
-  }, [deadline, submit, timed]);
+    const timer = window.setInterval(tick, 250);
+    window.addEventListener("online", tick);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("online", tick);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, [deadline, phase, ready, serverNow, submit, timed]);
 
   const lowTime = timed && secondsLeft <= 10;
-  const answeredCount = questions.filter((question) =>
-    answers[question.id]?.trim(),
-  ).length;
+  const answeredCount = questions.filter(({ id }) => {
+    const value = answers[id];
+    return value && value !== "-";
+  }).length;
 
   return (
     <div>
@@ -122,7 +258,25 @@ export function PracticeRunner({
         </span>
       </div>
 
+      <p
+        role={phase === "failed" ? "alert" : "status"}
+        className="my-3 text-sm"
+      >
+        {message || (timeUp ? "Time is up. Saving your result." : "")}
+      </p>
+      {!storageAvailable && (
+        <p role="status" className="my-3 text-sm">
+          This browser cannot save a draft. Keep this page open until you
+          submit.
+        </p>
+      )}
+      {timed && !timeUp && (
+        <p className="mb-3 text-sm text-muted-foreground">
+          Leaving this page does not pause the timer.
+        </p>
+      )}
       <form
+        aria-busy={busy}
         onSubmit={(e) => {
           e.preventDefault();
           submit();
@@ -142,20 +296,55 @@ export function PracticeRunner({
                     <Label htmlFor={inputId} className="sr-only">
                       Answer for question {q.index + 1}: {q.prompt}
                     </Label>
-                    <input
-                      id={inputId}
-                      type="number"
-                      inputMode="numeric"
-                      value={answers[q.id] ?? ""}
-                      disabled={submitting}
-                      onChange={(e) =>
-                        setAnswers((prev) => ({
-                          ...prev,
-                          [q.id]: e.target.value,
-                        }))
-                      }
-                      className="sv-answer-input"
-                    />
+                    <div className="sv-answer-controls">
+                      <input
+                        id={inputId}
+                        type="text"
+                        inputMode="numeric"
+                        autoComplete="off"
+                        enterKeyHint={
+                          q.index < questions.length - 1 ? "next" : "done"
+                        }
+                        value={answers[q.id] ?? ""}
+                        disabled={!ready || busy || timeUp || phase === "saved"}
+                        onChange={(event) =>
+                          updateAnswer(q.id, event.target.value)
+                        }
+                        onKeyDown={(event) => {
+                          if (
+                            event.key !== "Enter" ||
+                            event.nativeEvent.isComposing
+                          )
+                            return;
+                          event.preventDefault();
+                          const next = questions[q.index + 1];
+                          if (next)
+                            document
+                              .getElementById(`answer-${next.id}`)
+                              ?.focus();
+                          else event.currentTarget.blur();
+                        }}
+                        className="sv-answer-input"
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        aria-label={`Change sign for answer ${q.index + 1}`}
+                        disabled={!ready || busy || timeUp || phase === "saved"}
+                        onClick={() => {
+                          const value = answersRef.current[q.id] ?? "";
+                          updateAnswer(
+                            q.id,
+                            value.startsWith("-")
+                              ? value.slice(1)
+                              : `-${value}`,
+                          );
+                          document.getElementById(inputId)?.focus();
+                        }}
+                      >
+                        ±
+                      </Button>
+                    </div>
                   </div>
                 </div>
               </li>
@@ -164,14 +353,26 @@ export function PracticeRunner({
         </ol>
 
         <div className="mt-6 flex justify-end">
-          <Button
-            type="submit"
-            size="lg"
-            disabled={submitting}
-            className="w-full sm:w-auto"
-          >
-            {submitting ? "Submitting…" : "Submit answers"}
-          </Button>
+          {phase === "saved" ? (
+            <Button type="button" onClick={() => router.refresh()}>
+              Open saved result
+            </Button>
+          ) : (
+            <Button
+              type="submit"
+              size="lg"
+              disabled={!ready || busy}
+              className="w-full sm:w-auto"
+            >
+              {busy
+                ? phase === "recovering"
+                  ? "Checking submission…"
+                  : "Submitting…"
+                : phase === "failed"
+                  ? "Retry submission"
+                  : "Submit answers"}
+            </Button>
+          )}
         </div>
       </form>
     </div>

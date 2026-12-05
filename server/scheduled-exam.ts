@@ -570,9 +570,10 @@ export async function startExamSession(
       studentId: student.id,
       status: SessionStatus.IN_PROGRESS,
     },
-    select: { id: true, mode: true },
+    select: { id: true, scheduledExamId: true },
   });
   if (otherInProgress) {
+    if (otherInProgress.scheduledExamId === exam.id) return otherInProgress.id;
     throw new ScheduledExamError(
       "Finish your current practice session before starting the exam.",
     );
@@ -601,28 +602,41 @@ export async function startExamSession(
     select: { curriculumVersionId: true },
   });
 
-  const session = await prisma.practiceSession.create({
-    data: {
-      instituteId: student.instituteId,
-      studentId: student.id,
-      levelId: exam.levelId,
-      mode: PracticeMode.EXAM,
-      scheduledExamId: exam.id,
-      curriculumVersionId: examRecord?.curriculumVersionId,
-      startedAt,
-      expiresAt,
-      totalQuestions: questions.length,
-      questions: {
-        create: questions.map((q, index) => ({
-          index,
-          prompt: q.prompt,
-          correctAnswer: q.correctAnswer,
-          sourceQuestionId: q.sourceQuestionId,
-        })),
+  try {
+    const session = await prisma.practiceSession.create({
+      data: {
+        instituteId: student.instituteId,
+        studentId: student.id,
+        levelId: exam.levelId,
+        mode: PracticeMode.EXAM,
+        scheduledExamId: exam.id,
+        curriculumVersionId: examRecord?.curriculumVersionId,
+        startedAt,
+        expiresAt,
+        totalQuestions: questions.length,
+        questions: {
+          create: questions.map((q, index) => ({
+            index,
+            prompt: q.prompt,
+            correctAnswer: q.correctAnswer,
+            sourceQuestionId: q.sourceQuestionId,
+          })),
+        },
       },
-    },
-    select: { id: true },
-  });
+      select: { id: true },
+    });
 
-  return session.id;
+    return session.id;
+  } catch (error) {
+    // Another request may have won the unique student/exam constraint.
+    if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002") {
+      const winner = await prisma.practiceSession.findUnique({
+        where: { studentId_scheduledExamId: { studentId: student.id, scheduledExamId: exam.id } },
+        select: { id: true, status: true },
+      });
+      if (winner?.status === SessionStatus.IN_PROGRESS) return winner.id;
+      if (winner) throw new ScheduledExamError("You have already taken this exam.");
+    }
+    throw error;
+  }
 }

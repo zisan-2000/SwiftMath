@@ -28,10 +28,10 @@ describe("secureRuntimeCaching", () => {
         url: new URL("https://example.com/student/practice"),
         sameOrigin: true,
       }),
-    ).toBe(false);
+    ).toBe(true);
     expect(
       matcher({
-        url: new URL("https://example.com/student/flash-anzanity"),
+        url: new URL("https://example.com/teacher/flash-anzanity"),
         sameOrigin: true,
       }),
     ).toBe(false);
@@ -76,7 +76,13 @@ describe("secureRuntimeCaching", () => {
         url: new URL("https://example.com/student"),
         sameOrigin: true,
       }),
-    ).toBe(false);
+    ).toBe(true);
+    expect(
+      apiMatcher({
+        url: new URL("https://example.com/account?_rsc=1"),
+        sameOrigin: true,
+      }),
+    ).toBe(true);
     expect(rules[0]?.handler).toBeInstanceOf(NetworkOnly);
     expect(
       apiMatcher({

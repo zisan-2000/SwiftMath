@@ -48,7 +48,7 @@ export function NotificationList({
       <ul className="divide-y divide-border">
         {items.map((item) => (
           <li key={item.id}>
-            <NotificationRow item={item} studentInbox={role === Role.STUDENT} />
+            <NotificationRow item={item} studentInbox={role === Role.STUDENT} studentTime={role === Role.STUDENT} />
           </li>
         ))}
       </ul>
@@ -96,7 +96,7 @@ export function NotificationDropdownList({
     <ul className="max-h-80 overflow-y-auto">
       {items.map((item) => (
         <li key={item.id} className="border-b border-border last:border-b-0">
-          <NotificationRow item={item} compact onRead={onItemRead} />
+          <NotificationRow item={item} compact onRead={onItemRead} studentTime={role === Role.STUDENT} />
         </li>
       ))}
       {viewAllHref && (

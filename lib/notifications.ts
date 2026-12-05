@@ -1,6 +1,7 @@
 // In-app notification helpers — labels, hrefs, and message formatting.
 
 import { NotificationType, Role } from "@/lib/generated/prisma/enums";
+import { formatDhakaDateTime } from "@/lib/dhaka-date-time";
 
 /** Student home anchor for pending scheduled exam CTAs. */
 export const STUDENT_PENDING_EXAM_HREF = "/student#pending-exam";
@@ -138,8 +139,8 @@ export function formatNotificationTypeLabel(type: NotificationType): string {
 }
 
 function formatExamWindow(opensAt: Date, closesAt: Date): string {
-  const opens = formatNotificationTimestamp(opensAt);
-  const closes = formatNotificationTimestamp(closesAt);
+  const opens = formatDhakaDateTime(opensAt);
+  const closes = formatDhakaDateTime(closesAt);
   return `Opens ${opens} — closes ${closes}.`;
 }
 
@@ -265,7 +266,7 @@ export function buildExamOpenNotification(input: {
   closesAt: Date;
 }): { title: string; body: string; href: string } {
   const label = input.examTitle?.trim() || input.levelName;
-  const closes = formatNotificationTimestamp(input.closesAt);
+  const closes = formatDhakaDateTime(input.closesAt);
   return {
     title: "Exam is open",
     body: `${label} is open now — closes ${closes}.`,
@@ -280,7 +281,7 @@ export function buildExamClosingSoonNotification(input: {
   closesAt: Date;
 }): { title: string; body: string; href: string } {
   const label = input.examTitle?.trim() || input.levelName;
-  const closes = formatNotificationTimestamp(input.closesAt);
+  const closes = formatDhakaDateTime(input.closesAt);
   return {
     title: "Exam closing soon",
     body: `${label} closes at ${closes}. Start your attempt if you have not yet.`,

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { ChevronDown, LogOut, User as UserIcon } from "lucide-react";
 
 import { signOut } from "@/lib/auth-client";
+import { clearPracticeDrafts } from "@/lib/student-practice-draft";
 import { cn } from "@/lib/utils";
 import type { Role } from "@/lib/generated/prisma/enums";
 import {
@@ -36,6 +37,13 @@ export function UserMenu({ user }: { user: { name: string; role: Role } }) {
   async function handleSignOut() {
     setBusy(true);
     await signOut();
+    if (user.role === "STUDENT") {
+      try {
+        clearPracticeDrafts(sessionStorage);
+      } catch {
+        // Storage can be blocked.
+      }
+    }
     router.replace("/login");
     router.refresh();
   }

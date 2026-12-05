@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ClipboardCheck, Play } from "lucide-react";
+import { Play } from "lucide-react";
+import { StartExamButton } from "@/components/student/start-exam-button";
 import { startSessionAction } from "@/app/student/practice/actions";
 import { StudentDashboard } from "@/components/dashboard/student-dashboard";
 import { prisma } from "@/lib/prisma";
@@ -25,15 +26,9 @@ export const metadata: Metadata = {
   title: "Student",
 };
 
-function formatExamDeadline(date: Date): string {
-  return date.toLocaleString(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
-}
-
 function resolveExamErrorMessage(code: string | undefined): string | null {
   if (!code) return null;
+  if (code === "start-failed") return "Could not open the exam. Check your connection and try again.";
   if (code === "locked") {
     return "This exam level is locked for you. Ask your teacher if you think this is a mistake.";
   }
@@ -126,7 +121,7 @@ export default async function StudentDashboardPage({
       </h3>
       <p className="dashboard-description">
         {pendingExam.level.name} · pass at {pendingExam.level.passAccuracy}% ·
-        closes {formatExamDeadline(pendingExam.closesAt)}
+        closes {formatDhakaDateTime(pendingExam.closesAt)}
       </p>
       {examBlockedByPractice && (
         <p className="mb-3 text-sm text-muted-foreground">
@@ -150,10 +145,7 @@ export default async function StudentDashboardPage({
       ) : (
         <form action={startExamAction}>
           <input type="hidden" name="scheduledExamId" value={pendingExam.id} />
-          <Button type="submit" size="lg">
-            <ClipboardCheck className="size-4" />
-            Start exam
-          </Button>
+          <StartExamButton />
         </form>
       )}
     </>

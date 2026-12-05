@@ -26,8 +26,8 @@ export const loadStudentPracticeSessionContext = cache(
   async (sessionId: string) => {
     const { student, institute } = await loadStudentPageContext();
     const { getStudentSession } = await import("@/server/practice");
-    const session = await getStudentSession(student.id, sessionId);
+    const session = await getStudentSession(student.id, sessionId, student.instituteId);
     if (!session) notFound();
-    return { student, institute, session, sessionId };
+    return { student, institute, session, sessionId, serverNow: Date.now() };
   },
 );

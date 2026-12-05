@@ -60,13 +60,7 @@ export function dateOnlyInDhaka(now = new Date()): Date {
   return new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate()));
 }
 
-export function formatDhakaDateTime(date: Date): string {
-  return new Intl.DateTimeFormat("en-BD", {
-    dateStyle: "medium",
-    timeStyle: "short",
-    timeZone: "Asia/Dhaka",
-  }).format(date);
-}
+export { formatDhakaDateTime } from "@/lib/dhaka-date-time";
 
 export function buildWeeklyOccurrenceWindows(input: {
   startDate: Date;

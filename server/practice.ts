@@ -184,9 +184,9 @@ export async function startPracticeSession(
  * results can be shown after completion — callers MUST NOT forward it to the
  * client while the session is still IN_PROGRESS.
  */
-export function getStudentSession(studentId: string, sessionId: string) {
+export function getStudentSession(studentId: string, sessionId: string, instituteId: string) {
   return prisma.practiceSession.findFirst({
-    where: { id: sessionId, studentId },
+    where: { id: sessionId, studentId, instituteId },
     select: {
       id: true,
       status: true,
@@ -253,6 +253,7 @@ export function listRecentSessions(studentId: string, take = 10) {
 
 export interface SubmitResult {
   status: SessionStatus;
+  alreadySubmitted?: boolean;
   correctCount: number;
   totalQuestions: number;
   accuracy: number;
@@ -274,8 +275,12 @@ export async function submitPracticeSession(
   const now = new Date();
 
   const txResult = await prisma.$transaction(async (tx) => {
+    // Serialize submissions before reading status or grading. The second
+    // request sees the first committed result, including its original answers.
+    await tx.$queryRaw`SELECT id FROM practice_session WHERE id=${sessionId}
+      AND "studentId"=${student.id} AND "instituteId"=${student.instituteId} FOR UPDATE`;
     const session = await tx.practiceSession.findFirst({
-      where: { id: sessionId, studentId: student.id },
+      where: { id: sessionId, studentId: student.id, instituteId: student.instituteId },
       select: {
         id: true,
         status: true,
@@ -303,6 +308,7 @@ export async function submitPracticeSession(
     if (session.status !== SessionStatus.IN_PROGRESS) {
       return {
         status: session.status,
+        alreadySubmitted: true,
         correctCount: session.correctCount,
         totalQuestions: session.totalQuestions,
         accuracy: session.accuracy,
@@ -419,6 +425,7 @@ export async function submitPracticeSession(
 
   return {
     status: txResult.status,
+    alreadySubmitted: txResult.alreadySubmitted,
     correctCount: txResult.correctCount,
     totalQuestions: txResult.totalQuestions,
     accuracy: txResult.accuracy,

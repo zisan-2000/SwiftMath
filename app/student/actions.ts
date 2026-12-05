@@ -6,10 +6,7 @@ import { redirect } from "next/navigation";
 import { PERMISSIONS } from "@/lib/permissions";
 import { requirePermission } from "@/lib/session";
 import { LevelAccessError } from "@/server/level-access";
-import {
-  ScheduledExamError,
-  startExamSession,
-} from "@/server/scheduled-exam";
+import { ScheduledExamError, startExamSession } from "@/server/scheduled-exam";
 
 /** Start (or resume) a scheduled exam from the student dashboard. */
 export async function startExamAction(formData: FormData) {
@@ -20,20 +17,20 @@ export async function startExamAction(formData: FormData) {
     redirect("/student");
   }
 
+  let sessionId: string;
   try {
-    const sessionId = await startExamSession(student, scheduledExamId);
-    revalidatePath("/student");
-    revalidatePath("/student/practice");
-    redirect(`/student/practice/${sessionId}`);
+    sessionId = await startExamSession(student, scheduledExamId);
   } catch (error) {
     if (error instanceof ScheduledExamError) {
-      redirect(
-        `/student?examError=${encodeURIComponent(error.message)}`,
-      );
+      redirect(`/student?examError=${encodeURIComponent(error.message)}`);
     }
     if (error instanceof LevelAccessError) {
       redirect("/student?examError=locked");
     }
-    redirect("/student");
+    redirect("/student?examError=start-failed");
   }
+
+  revalidatePath("/student");
+  revalidatePath("/student/practice");
+  redirect(`/student/practice/${sessionId}`);
 }
