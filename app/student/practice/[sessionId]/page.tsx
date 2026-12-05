@@ -4,9 +4,7 @@ import { Check, X } from "lucide-react";
 
 import { prisma } from "@/lib/prisma";
 import { SessionStatus, PracticeMode } from "@/lib/generated/prisma/enums";
-import {
-  resolveChallengePassAccuracy,
-} from "@/lib/challenge-mode";
+import { resolveChallengePassAccuracy } from "@/lib/challenge-mode";
 import { getPracticeResultMessaging } from "@/lib/practice-result-messaging";
 import { loadStudentPracticeSessionContext } from "@/server/student-page";
 import { StudentPageShell } from "@/components/student/student-page-shell";
@@ -118,15 +116,12 @@ export default async function PracticeSessionPage({
         />
       )}
 
-      <Card className="mb-8">
+      <Card className="sv-session-result mb-8">
         <CardContent className="p-6 text-center">
-          <p className="text-5xl font-bold tracking-tight text-foreground">
-            {session.accuracy}%
-          </p>
+          <p className="sv-result-score">{session.accuracy}%</p>
           <p className="mt-2 text-sm text-muted-foreground">
             {session.correctCount} of {session.totalQuestions} correct · pass at{" "}
-            {effectivePassAccuracy}%
-            {isChallenge ? " (challenge)" : ""}
+            {effectivePassAccuracy}%{isChallenge ? " (challenge)" : ""}
           </p>
 
           {!resultCopy.showRetryPrompt && (
@@ -148,9 +143,7 @@ export default async function PracticeSessionPage({
             <Badge variant={session.passed ? "success" : "muted"}>
               {session.passed ? "Passed" : "Not passed"}
             </Badge>
-            {session.leveledUp && (
-              <Badge variant="default">Leveled up</Badge>
-            )}
+            {session.leveledUp && <Badge variant="default">Leveled up</Badge>}
           </div>
 
           <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
@@ -164,9 +157,7 @@ export default async function PracticeSessionPage({
               </Button>
             ) : (
               <form action={startSessionAction} className="w-full sm:w-auto">
-                {isReview && (
-                  <input type="hidden" name="mode" value="review" />
-                )}
+                {isReview && <input type="hidden" name="mode" value="review" />}
                 {isChallenge && (
                   <input type="hidden" name="mode" value="challenge" />
                 )}
@@ -189,7 +180,8 @@ export default async function PracticeSessionPage({
       </Card>
 
       {/* Per-question review */}
-      <Card>
+      <Card className="sv-result-review">
+        <h2 className="px-5 pt-4 text-lg font-semibold">Review your answers</h2>
         <ol className="divide-y divide-border">
           {session.questions.map((q) => (
             <li
@@ -204,16 +196,23 @@ export default async function PracticeSessionPage({
               </span>
               <span className="flex flex-wrap items-center gap-3 text-sm">
                 <span className="text-muted-foreground">
-                  your answer: {q.studentAnswer === null ? "—" : q.studentAnswer}
+                  your answer:{" "}
+                  {q.studentAnswer === null ? "—" : q.studentAnswer}
                 </span>
                 {q.isCorrect ? (
                   <>
-                    <Check className="h-4 w-4 text-success" aria-hidden="true" />
+                    <Check
+                      className="h-4 w-4 text-success"
+                      aria-hidden="true"
+                    />
                     <span className="sr-only">Correct</span>
                   </>
                 ) : (
                   <>
-                    <X className="h-4 w-4 text-destructive" aria-hidden="true" />
+                    <X
+                      className="h-4 w-4 text-destructive"
+                      aria-hidden="true"
+                    />
                     <span className="sr-only">Incorrect</span>
                   </>
                 )}

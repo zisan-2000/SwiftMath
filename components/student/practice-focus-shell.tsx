@@ -18,6 +18,7 @@ interface PracticeFocusShellProps {
   exitHref: string;
   /** Exit control label — hidden mid-exam to discourage accidental leaving. */
   exitLabel?: string;
+  skipLabel?: string;
   children: ReactNode;
 }
 
@@ -33,20 +34,21 @@ export function PracticeFocusShell({
   subtitle,
   exitHref,
   exitLabel = "Exit",
+  skipLabel = "Skip to questions",
   children,
 }: PracticeFocusShellProps) {
   return (
-    <div className="flex min-h-svh flex-col">
+    <div className="sv-focus flex min-h-svh flex-col">
       <a
         href="#practice-main"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-ring"
       >
-        Skip to questions
+        {skipLabel}
       </a>
 
-      <header className="sticky top-0 z-30 border-b border-border/80 bg-background/70 backdrop-blur-xl">
+      <header className="sv-focus-bar sticky top-0 z-30">
         <div className="mx-auto flex h-16 w-full max-w-3xl items-center gap-3 px-4 lg:px-8">
-          <span className="flex items-center gap-2.5">
+          <span className="flex min-w-0 items-center gap-2.5">
             {instituteLogoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
@@ -76,7 +78,7 @@ export function PracticeFocusShell({
 
           <Link
             href={exitHref}
-            className="ml-auto inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="ml-auto inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-md border border-border px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <X className="h-4 w-4" />
             {exitLabel}
@@ -89,11 +91,9 @@ export function PracticeFocusShell({
         className="flex-1 px-4 py-8 outline-none lg:px-8"
         tabIndex={-1}
       >
-        <div className="mx-auto w-full max-w-3xl animate-in fade-in-50 duration-300">
+        <div className="mx-auto w-full max-w-3xl">
           <div className="mb-6">
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">
-              {title}
-            </h1>
+            <h1 className="sv-focus-title">{title}</h1>
             <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>
           </div>
           {children}

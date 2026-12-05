@@ -76,7 +76,7 @@ function AnswerEntry({
   const [value, setValue] = useState("");
   return (
     <form
-      className="mx-auto flex w-full max-w-md flex-wrap gap-3"
+      className="sv-flash-answer mx-auto flex w-full max-w-md flex-wrap gap-3"
       onSubmit={(e) => {
         e.preventDefault();
         if (!/^-?\d+$/.test(value) && value !== "") return;
@@ -139,6 +139,8 @@ export function FlashStudentPlayer({ initial }: { initial: FlashStudentView }) {
     checkedPhase = useRef("");
   const initialized = useRef(false),
     pendingInterrupt = useRef(false);
+  const presentation = useRef<HTMLDivElement>(null);
+  const [fullscreenMessage, setFullscreenMessage] = useState("");
   const frame = flashWindowFrame(view.windows, elapsed),
     terminal = view.status !== "IN_PROGRESS";
   const sync = useCallback(
@@ -339,24 +341,51 @@ export function FlashStudentPlayer({ initial }: { initial: FlashStudentView }) {
             : "Your result will be ready shortly."
           : "Keep this page open and focus on the centre.";
   return (
-    <div className="flash-player flash-player--student space-y-6">
+    <div
+      ref={presentation}
+      className="flash-player flash-player--student sv-flash-player space-y-6"
+    >
       <div className="flex flex-wrap justify-between gap-3">
         <div>
-          <p className="flash-eyebrow">Flash Anzan assessment</p>
           <h2 className="text-xl font-semibold">{view.name}</h2>
         </div>
-        <Button
-          variant="outline"
-          aria-pressed={sound}
-          onClick={async () => {
-            audio.current ??= createFlashAudio();
-            if (sound) setSound(false);
-            else setSound(await audio.current.activate());
-          }}
-        >
-          {sound ? "Sound on" : "Enable sound"}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="outline"
+            aria-pressed={sound}
+            onClick={async () => {
+              audio.current ??= createFlashAudio();
+              if (sound) setSound(false);
+              else setSound(await audio.current.activate());
+            }}
+          >
+            {sound ? "Sound on" : "Enable sound"}
+          </Button>
+          <Button
+            variant="outline"
+            onClick={async () => {
+              try {
+                if (document.fullscreenElement) await document.exitFullscreen();
+                else if (presentation.current?.requestFullscreen)
+                  await presentation.current.requestFullscreen();
+                else throw new Error("Fullscreen unsupported");
+                setFullscreenMessage("");
+              } catch {
+                setFullscreenMessage(
+                  "Fullscreen is unavailable in this browser.",
+                );
+              }
+            }}
+          >
+            Toggle fullscreen
+          </Button>
+        </div>
       </div>
+      {fullscreenMessage && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {fullscreenMessage}
+        </p>
+      )}
       {error && (
         <div className="flash-panel space-y-3" role="alert">
           <p>{error}</p>

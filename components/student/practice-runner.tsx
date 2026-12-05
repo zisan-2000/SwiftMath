@@ -7,7 +7,6 @@ import { submitSessionAction } from "@/app/student/practice/actions";
 import { markFirstPracticeCompleted } from "@/lib/pwa";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 
 interface RunnerQuestion {
@@ -67,8 +66,7 @@ export function PracticeRunner({
 
     const payload = questions.map((q) => {
       const raw = answers[q.id];
-      const value =
-        raw !== undefined && raw.trim() !== "" ? Number(raw) : null;
+      const value = raw !== undefined && raw.trim() !== "" ? Number(raw) : null;
       return {
         id: q.id,
         answer: value !== null && Number.isFinite(value) ? value : null,
@@ -96,30 +94,33 @@ export function PracticeRunner({
   }, [deadline, submit, timed]);
 
   const lowTime = timed && secondsLeft <= 10;
+  const answeredCount = questions.filter((question) =>
+    answers[question.id]?.trim(),
+  ).length;
 
   return (
     <div>
-      {timed && (
-        <Card
-          className={cn(
-            "sticky top-16 z-10 mb-6 flex items-center justify-between px-5 py-3 transition-colors",
-            lowTime && "border-destructive/40 bg-destructive/5",
-          )}
-        >
-          <span className="text-sm text-muted-foreground">Time left</span>
-          <span
-            role="timer"
-            aria-live={lowTime ? "assertive" : "polite"}
-            aria-atomic="true"
-            className={cn(
-              "font-mono text-xl font-bold tabular-nums",
-              lowTime ? "text-destructive" : "text-foreground",
-            )}
-          >
-            {formatClock(secondsLeft)}
-          </span>
-        </Card>
-      )}
+      <div
+        className={cn("sv-session-strip", lowTime && "sv-session-strip-urgent")}
+      >
+        <div>
+          <span className="sv-kicker">Answered</span>
+          <strong>
+            {answeredCount} / {questions.length}
+          </strong>
+        </div>
+        {timed && (
+          <div>
+            <span className="sv-kicker">Time left</span>
+            <strong role="timer" aria-label="Time left">
+              {formatClock(secondsLeft)}
+            </strong>
+          </div>
+        )}
+        <span role="status" className="sr-only">
+          {lowTime ? "Ten seconds or less remain." : ""}
+        </span>
+      </div>
 
       <form
         onSubmit={(e) => {
@@ -127,19 +128,17 @@ export function PracticeRunner({
           submit();
         }}
       >
-        <ol className="flex flex-col gap-3">
+        <ol className="sv-question-list">
           {questions.map((q) => {
             const inputId = `answer-${q.id}`;
             return (
               <li key={q.id}>
-                <Card className="flex flex-col gap-3 px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
-                  <span className="min-w-0 wrap-break-word font-mono text-lg text-foreground">
-                    <span className="mr-3 text-sm text-muted-foreground">
-                      {q.index + 1}.
-                    </span>
+                <div className="sv-question">
+                  <span className="sv-question-expression">
+                    <span className="sv-question-index">{q.index + 1}.</span>
                     {q.prompt} =
                   </span>
-                  <div className="flex shrink-0 flex-col gap-1.5 sm:items-end">
+                  <div className="sv-question-field">
                     <Label htmlFor={inputId} className="sr-only">
                       Answer for question {q.index + 1}: {q.prompt}
                     </Label>
@@ -155,10 +154,10 @@ export function PracticeRunner({
                           [q.id]: e.target.value,
                         }))
                       }
-                      className="h-10 w-full rounded-md border border-input bg-background px-3 text-right text-foreground shadow-sm outline-none transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 sm:w-28"
+                      className="sv-answer-input"
                     />
                   </div>
-                </Card>
+                </div>
               </li>
             );
           })}

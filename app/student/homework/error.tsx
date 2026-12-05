@@ -18,7 +18,10 @@ export default function HomeworkPageError({
     );
   }, [error]);
   return (
-    <div className="mx-auto max-w-md space-y-4 p-6">
+    <div
+      className="sv-homework-error mx-auto max-w-md space-y-4 p-6"
+      role="alert"
+    >
       <h1 className="text-xl font-semibold">Could not refresh homework</h1>
       <p>
         Your photo may already be saved. Reload to check its status before

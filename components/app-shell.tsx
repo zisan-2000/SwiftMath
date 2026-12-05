@@ -15,6 +15,7 @@ import { Brand } from "@/components/nav/brand";
 import { SidebarNav, SidebarNavWithBadges } from "@/components/nav/sidebar-nav";
 import { MobileNav } from "@/components/nav/mobile-nav";
 import { NotificationSyncProvider } from "@/components/nav/notification-sync-provider";
+import { StudentBottomNav } from "@/components/student/student-bottom-nav";
 
 interface AppShellProps {
   /** The signed-in user, already fetched + authorised by the page. */
@@ -33,6 +34,7 @@ interface AppShellProps {
   subNav?: ReactNode;
   /** Wider, editorial composition for the three role home dashboards only. */
   dashboard?: boolean;
+  studentPortal?: boolean;
   children: ReactNode;
 }
 
@@ -51,20 +53,33 @@ export async function AppShell({
   actions,
   subNav,
   dashboard = false,
+  studentPortal = false,
   children,
 }: AppShellProps) {
   const showNotificationSync = roleHasNotificationInbox(user.role);
-  const showFlash = flashAnzanEnabled() && user.role !== "SUPER_ADMIN" && (await Promise.all((user.role === "STUDENT" ? [PERMISSIONS.FLASH_SUBMIT] : FLASH_STAFF_PERMISSIONS).map(permission=>can(user,permission)))).some(Boolean);
+  const showFlash =
+    flashAnzanEnabled() &&
+    user.role !== "SUPER_ADMIN" &&
+    (
+      await Promise.all(
+        (user.role === "STUDENT"
+          ? [PERMISSIONS.FLASH_SUBMIT]
+          : FLASH_STAFF_PERMISSIONS
+        ).map((permission) => can(user, permission)),
+      )
+    ).some(Boolean);
   const notificationInitial = showNotificationSync
     ? await getNotificationSummaryPayload(user)
     : null;
   const pollIntervalMs = getNotificationPollIntervalMs();
   const NavComponent = showNotificationSync ? SidebarNavWithBadges : SidebarNav;
+  const useStudentPortal = studentPortal && user.role === "STUDENT";
 
   const shell = (
     <div
       className="app-shell flex min-h-svh"
       data-workspace={user.role.toLowerCase()}
+      data-student-portal={useStudentPortal || undefined}
     >
       <a
         href="#main-content"
@@ -96,9 +111,11 @@ export async function AppShell({
             <span className="flex-1">Your account</span>
             <ArrowUpRight className="size-3.5" aria-hidden="true" />
           </Link>
-          <p className="px-2 pt-3 text-[10px] tracking-wide text-muted-foreground">
-            SEFT Abacus · A little better, every day.
-          </p>
+          {!useStudentPortal && (
+            <p className="px-2 pt-3 text-[10px] tracking-wide text-muted-foreground">
+              SEFT Abacus · A little better, every day.
+            </p>
+          )}
         </div>
       </aside>
 
@@ -152,7 +169,7 @@ export async function AppShell({
               dashboard ? "max-w-7xl" : "max-w-5xl",
             )}
           >
-            <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="app-page-heading mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
                 <h1
                   className={cn(
@@ -169,9 +186,21 @@ export async function AppShell({
                 )}
               </div>
               {(actions || (dashboard && showFlash)) && (
-                <div className="flex shrink-0 items-center gap-2">
+                <div
+                  className={cn(
+                    "flex items-center gap-2",
+                    useStudentPortal ? "flex-wrap" : "shrink-0",
+                  )}
+                >
                   {actions}
-                  {dashboard && showFlash && <Link className="rounded-xl border border-primary/20 bg-primary/10 px-4 py-2 text-sm font-medium text-primary" href={`/${user.role.toLowerCase()}/flash-anzan`}>Open Flash Anzan →</Link>}
+                  {dashboard && showFlash && (
+                    <Link
+                      className="rounded-xl border border-primary/20 bg-primary/10 px-4 py-2 text-sm font-medium text-primary"
+                      href={`/${user.role.toLowerCase()}/flash-anzan`}
+                    >
+                      Open Flash Anzan →
+                    </Link>
+                  )}
                 </div>
               )}
             </div>
@@ -180,6 +209,7 @@ export async function AppShell({
           </div>
         </main>
       </div>
+      {useStudentPortal && <StudentBottomNav />}
     </div>
   );
 

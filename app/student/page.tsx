@@ -14,6 +14,7 @@ import { getStudentPendingScheduledExam } from "@/server/scheduled-exam";
 import { syncStudentScheduledExamNotifications } from "@/server/notifications";
 import { loadStudentPageContext } from "@/server/student-page";
 import { startExamAction } from "@/app/student/actions";
+import { formatDhakaDateTime } from "@/lib/homework-schedule";
 import { StudentPageShell } from "@/components/student/student-page-shell";
 import { Button } from "@/components/ui/button";
 import { FormMessage } from "@/components/ui/form-message";
@@ -58,6 +59,7 @@ export default async function StudentDashboardPage({
   const { student: user, institute } = await loadStudentPageContext();
 
   await syncStudentScheduledExamNotifications(user.id, user.instituteId);
+  const now = new Date();
 
   const [
     profile,
@@ -67,6 +69,7 @@ export default async function StudentDashboardPage({
     instituteRank,
     gamification,
     classPerformance,
+    nextHomework,
   ] = await Promise.all([
     prisma.user.findUnique({
       where: { id: user.id },
@@ -82,6 +85,24 @@ export default async function StudentDashboardPage({
     getStudentInstituteRank(user.id, user.instituteId),
     getStudentGamificationSummary(user.id),
     getOwnClassPerformanceHistory(user.id, user.instituteId),
+    prisma.homeworkExpectation.findFirst({
+      where: {
+        studentId: user.id,
+        instituteId: user.instituteId,
+        submissions: { none: {} },
+        occurrence: {
+          cancelledAt: null,
+          opensAt: { lte: now },
+          dueAt: { gte: now },
+        },
+      },
+      orderBy: { occurrence: { dueAt: "asc" } },
+      select: {
+        occurrence: {
+          select: { dueAt: true, schedule: { select: { title: true } } },
+        },
+      },
+    }),
   ]);
 
   const showPracticeInProgress =
@@ -198,8 +219,7 @@ export default async function StudentDashboardPage({
       dashboard
       user={user}
       institute={institute}
-      title="Your learning space"
-      subtitle={`Good to see you, ${user.name}. Make today a step forward.`}
+      title="My learning journey"
       actions={
         <InstallAppButton appName={institute?.name ?? APP_NAME} size="sm" />
       }
@@ -219,6 +239,14 @@ export default async function StudentDashboardPage({
         rank={instituteRank}
         classPerformance={classPerformance}
         nextAction={nextAction}
+        upcomingHomework={
+          nextHomework
+            ? {
+                title: nextHomework.occurrence.schedule.title,
+                due: formatDhakaDateTime(nextHomework.occurrence.dueAt),
+              }
+            : null
+        }
       />
     </StudentPageShell>
   );

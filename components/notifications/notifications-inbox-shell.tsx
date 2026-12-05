@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Bell, Settings } from "lucide-react";
 
-import type { Role } from "@/lib/generated/prisma/enums";
+import { Role } from "@/lib/generated/prisma/enums";
 import {
   notificationInboxHref,
   parseNotificationReadFilter,
@@ -66,6 +66,55 @@ export async function NotificationsInboxShell({
     );
   }
 
+  const inbox = (
+    <>
+      <NotificationInboxFilterBar role={role} filters={filters} />
+      <NotificationList
+        role={role}
+        items={notifications.items}
+        unreadCount={unreadCount}
+        filters={filters}
+        pagination={{
+          page: notifications.page,
+          pageSize: notifications.pageSize,
+          total: notifications.total,
+          totalPages: notifications.totalPages,
+        }}
+      />
+    </>
+  );
+  if (role === Role.STUDENT) {
+    return (
+      <NotificationsPageShell
+        user={user}
+        institute={institute}
+        subtitle="Exam updates, level changes and messages from your institute."
+      >
+        <section className="sv-inbox" aria-labelledby="student-inbox-title">
+          <header>
+            <div>
+              <h2 id="student-inbox-title">{cardTitle}</h2>
+              <p>
+                <strong>{unreadCount} unread</strong> · {notifications.total} in
+                this view
+              </p>
+            </div>
+            <div className="sv-inbox-actions">
+              <MarkAllReadButton disabled={unreadCount === 0} />
+              <Button asChild variant="outline" size="sm">
+                <Link href="/account">
+                  <Settings aria-hidden="true" />
+                  Settings
+                </Link>
+              </Button>
+            </div>
+          </header>
+          {inbox}
+        </section>
+      </NotificationsPageShell>
+    );
+  }
+
   return (
     <NotificationsPageShell
       user={user}
@@ -104,21 +153,7 @@ export async function NotificationsInboxShell({
         <CardHeader className="border-b border-border">
           <CardTitle className="text-base">{cardTitle}</CardTitle>
         </CardHeader>
-        <CardContent className="p-0">
-          <NotificationInboxFilterBar role={role} filters={filters} />
-          <NotificationList
-            role={role}
-            items={notifications.items}
-            unreadCount={unreadCount}
-            filters={filters}
-            pagination={{
-              page: notifications.page,
-              pageSize: notifications.pageSize,
-              total: notifications.total,
-              totalPages: notifications.totalPages,
-            }}
-          />
-        </CardContent>
+        <CardContent className="p-0">{inbox}</CardContent>
       </Card>
     </NotificationsPageShell>
   );

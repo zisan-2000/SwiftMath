@@ -20,23 +20,18 @@ export function RankingTabs({ active }: RankingTabsProps) {
     {
       id: "institute" as const,
       label: INSTITUTE_RANKING_LABEL,
-      hint: "Main board",
       href: "/student/ranking",
     },
     {
       id: "global" as const,
       label: GLOBAL_ELITE_RANKING_LABEL,
-      hint: "Bonus board",
       href: globalRankingHref(DEFAULT_GLOBAL_RANKING_STEP),
     },
   ];
 
   return (
     <div className="mb-6 space-y-2">
-      <nav
-        className="flex gap-1 rounded-lg border border-border bg-muted/40 p-1"
-        aria-label="Ranking scope"
-      >
+      <nav className="sv-ranking-nav" aria-label="Ranking scope">
         {tabs.map((tab) => (
           <Link
             key={tab.id}
@@ -50,15 +45,9 @@ export function RankingTabs({ active }: RankingTabsProps) {
             aria-current={active === tab.id ? "page" : undefined}
           >
             <span className="text-sm font-medium">{tab.label}</span>
-            <span className="text-[11px] text-muted-foreground">{tab.hint}</span>
           </Link>
         ))}
       </nav>
-      <p className="text-xs text-muted-foreground">
-        {active === "institute"
-          ? "Your everyday institute leaderboard — all standard practice sessions count."
-          : "Optional elite board with stricter cross-institute rules. Institute ranking stays your main progress view."}
-      </p>
     </div>
   );
 }

@@ -10,12 +10,16 @@ const mocks = vi.hoisted(() => ({
   rank: vi.fn(),
   gamification: vi.fn(),
   classes: vi.fn(),
+  nextHomework: vi.fn(),
   sync: vi.fn(),
   startExam: vi.fn(),
   startPractice: vi.fn(),
 }));
 vi.mock("@/lib/prisma", () => ({
-  prisma: { user: { findUnique: mocks.profile } },
+  prisma: {
+    user: { findUnique: mocks.profile },
+    homeworkExpectation: { findFirst: mocks.nextHomework },
+  },
 }));
 vi.mock("@/server/student-page", () => ({
   loadStudentPageContext: async () => ({
@@ -83,6 +87,7 @@ beforeEach(() => {
   mocks.rank.mockResolvedValue({ rank: null });
   mocks.gamification.mockResolvedValue({});
   mocks.classes.mockResolvedValue({});
+  mocks.nextHomework.mockResolvedValue(null);
 });
 describe("student dashboard preserves next-action workflow", () => {
   it("posts a fresh practice to the existing server action", async () => {
@@ -160,5 +165,18 @@ describe("student dashboard preserves next-action workflow", () => {
     expect(mocks.classes).toHaveBeenCalledWith("student-a", "institute-a");
     expect(mocks.rank).toHaveBeenCalledWith("student-a", "institute-a");
     expect(mocks.practice).toHaveBeenCalledWith("student-a");
+    expect(mocks.nextHomework).toHaveBeenCalledWith(expect.objectContaining({
+      where: {
+        studentId: "student-a",
+        instituteId: "institute-a",
+        submissions: { none: {} },
+        occurrence: {
+          cancelledAt: null,
+          opensAt: { lte: expect.any(Date) },
+          dueAt: { gte: expect.any(Date) },
+        },
+      },
+      orderBy: { occurrence: { dueAt: "asc" } },
+    }));
   });
 });

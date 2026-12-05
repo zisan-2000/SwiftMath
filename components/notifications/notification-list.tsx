@@ -3,11 +3,10 @@ import { Bell } from "lucide-react";
 
 import {
   notificationEmptyStateCopy,
-  notificationInboxHref,
   notificationsPageHref,
   type NotificationInboxFilters,
 } from "@/lib/notifications";
-import type { Role } from "@/lib/generated/prisma/enums";
+import { Role } from "@/lib/generated/prisma/enums";
 import type { NotificationListItem } from "@/lib/notifications";
 import { EmptyState } from "@/components/ui/empty-state";
 import { NotificationPaginationNav } from "@/components/notifications/notification-pagination-nav";
@@ -49,12 +48,12 @@ export function NotificationList({
       <ul className="divide-y divide-border">
         {items.map((item) => (
           <li key={item.id}>
-            <NotificationRow item={item} />
+            <NotificationRow item={item} studentInbox={role === Role.STUDENT} />
           </li>
         ))}
       </ul>
 
-      {unreadCount > 0 && filters.read === "all" && (
+      {role !== Role.STUDENT && unreadCount > 0 && filters.read === "all" && (
         <p className="border-t border-border px-5 py-3 text-xs text-muted-foreground">
           {unreadCount} unread notification{unreadCount === 1 ? "" : "s"} total
         </p>

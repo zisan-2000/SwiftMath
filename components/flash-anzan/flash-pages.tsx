@@ -2,6 +2,10 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { AppShell } from "@/components/app-shell";
+import { StudentPageShell } from "@/components/student/student-page-shell";
+import { PracticeFocusShell } from "@/components/student/practice-focus-shell";
+import { StudentNumberRail } from "@/components/student/student-illustrations";
+import { formatDhakaDateTime } from "@/lib/homework-schedule";
 import { Button } from "@/components/ui/button";
 import { requireRole } from "@/lib/session";
 import { Role } from "@/lib/generated/prisma/enums";
@@ -308,82 +312,104 @@ export async function FlashSetPage({
   );
 }
 export async function FlashStudentPage() {
-  const { user } = await context(Role.STUDENT, PERMISSIONS.FLASH_SUBMIT),
-    data = await studentFlashWorkspace(user),
-    now = data.serverNow;
+  const { user, institute } = await context(
+    Role.STUDENT,
+    PERMISSIONS.FLASH_SUBMIT,
+  );
+  const data = await studentFlashWorkspace(user);
+  const now = data.serverNow;
   return (
-    <Frame role={Role.STUDENT}>
+    <StudentPageShell
+      user={user}
+      institute={institute}
+      title="Flash Anzan"
+      subtitle="Follow the numbers, then enter the total."
+    >
       <div className="space-y-6">
-        <section className="flash-banner">
-          <p className="flash-eyebrow">Your mental arithmetic journey</p>
-          <h2 className="text-3xl font-semibold">Ready for your next flash?</h2>
-          <p className="text-sm text-muted-foreground">
-            Flash level:{" "}
-            <strong>
+        <section className="sv-flash-intro">
+          <div>
+            <p className="sv-kicker">Your Flash level</p>
+            <h2>
               {data.progress?.level.name ?? "Start at the first active level"}
-            </strong>
-            . Your Academic and Practice levels are unchanged.
-          </p>
-          <p className="text-sm text-muted-foreground">
-            Watch one number at a time, then enter your answer. Keep the app
-            open; leaving or refreshing interrupts the attempt.
-          </p>
+            </h2>
+            <p>
+              Keep the app open during playback. Leaving or refreshing
+              interrupts an attempt.
+            </p>
+          </div>
+          <StudentNumberRail />
         </section>
-        <div className="grid gap-4 lg:grid-cols-2">
+        <section
+          className="sv-flash-assignments"
+          aria-labelledby="flash-assignments-title"
+        >
+          <h2 id="flash-assignments-title">Assigned exercises</h2>
           {data.recipients.map((r) => {
-            const a = r.assignment,
-              available =
-                a.status === "ACTIVE" &&
-                a.opensAt.getTime() <= now &&
-                (!a.dueAt || a.dueAt.getTime() > now) &&
-                r.attempts.length < a.attemptLimit;
+            const a = r.assignment;
+            const inProgress = r.attempts.some(
+              (attempt) => attempt.status === "IN_PROGRESS",
+            );
+            const available =
+              a.status === "ACTIVE" &&
+              a.opensAt.getTime() <= now &&
+              (!a.dueAt || a.dueAt.getTime() > now) &&
+              r.attempts.length < a.attemptLimit;
+            let status = "Ready";
+            if (inProgress) status = "In progress";
+            else if (a.status !== "ACTIVE") status = "Assignment closed";
+            else if (a.opensAt.getTime() > now) status = "Upcoming";
+            else if (a.dueAt && a.dueAt.getTime() <= now)
+              status = "Past deadline";
+            else if (!available) status = "Attempt limit reached";
+
             return (
-              <article className="flash-panel space-y-4" key={r.id}>
-                <div>
-                  <p className="flash-eyebrow">
-                    {a.level.name} · {a.status}
-                  </p>
+              <article className="sv-flash-assignment" key={r.id}>
+                <div className="space-y-2">
+                  <p className="sv-kicker">{a.level.name}</p>
                   <h3 className="text-xl font-semibold">{a.name}</h3>
                   <p className="text-sm text-muted-foreground">
                     {a.questionCount} questions · {r.attempts.length}/
                     {a.attemptLimit} attempts
                   </p>
-                  <p className="text-xs text-muted-foreground">
-                    Opens {a.opensAt.toISOString()}{" "}
-                    {a.dueAt ? `· Due ${a.dueAt.toISOString()}` : ""}
+                  <p className="text-sm text-muted-foreground">
+                    Opens {formatDhakaDateTime(a.opensAt)}{" "}
+                    {a.dueAt ? `· Due ${formatDhakaDateTime(a.dueAt)}` : ""}
                   </p>
                 </div>
-                <StartFlashButton
-                  recipientId={r.id}
-                  disabled={
-                    !available &&
-                    !r.attempts.some((t) => t.status === "IN_PROGRESS")
-                  }
-                />
-                <div className="space-y-2">
-                  {r.attempts.map((t) => (
-                    <Link
-                      className="block rounded-xl border p-3 text-sm hover:bg-accent"
-                      href={`/student/flash-anzan/${t.id}`}
-                      key={t.id}
-                    >
-                      Attempt {t.attemptNumber} · {t.status}{" "}
-                      {t.status !== "IN_PROGRESS"
-                        ? `· ${t.accuracy.toFixed(0)}%`
-                        : "· Open"}
-                    </Link>
-                  ))}
+                <div className="sv-flash-entry">
+                  <p>{status}</p>
+                  <StartFlashButton
+                    recipientId={r.id}
+                    disabled={!available && !inProgress}
+                  />
                 </div>
+                {r.attempts.length > 0 && (
+                  <details className="sv-flash-history">
+                    <summary>Attempt history ({r.attempts.length})</summary>
+                    {r.attempts.map((t) => (
+                      <Link
+                        className="block border-t border-border py-3 text-sm hover:underline"
+                        href={`/student/flash-anzan/${t.id}`}
+                        key={t.id}
+                      >
+                        Attempt {t.attemptNumber} ·{" "}
+                        {t.status.replaceAll("_", " ").toLowerCase()}{" "}
+                        {t.status !== "IN_PROGRESS"
+                          ? `· ${t.accuracy.toFixed(0)}%`
+                          : "· Open"}
+                      </Link>
+                    ))}
+                  </details>
+                )}
               </article>
             );
           })}
-        </div>
-        {!data.recipients.length && (
-          <p className="flash-panel text-sm text-muted-foreground">
-            No assigned Flash Anzan yet. Your teacher can send a group or
-            individual activity.
-          </p>
-        )}
+          {!data.recipients.length && (
+            <p className="flash-panel text-sm text-muted-foreground">
+              No Flash Anzan exercises assigned yet.
+            </p>
+          )}
+        </section>
         <details className="flash-panel">
           <summary className="cursor-pointer font-semibold">
             Flash level history ({data.history.length})
@@ -392,24 +418,40 @@ export async function FlashStudentPage() {
             {data.history.map((h) => (
               <li key={h.id} className="text-sm">
                 {h.fromName} → {h.toName ?? "All levels completed"} · {h.status}{" "}
-                · {h.createdAt.toISOString()}
+                · {formatDhakaDateTime(h.createdAt)}
               </li>
             ))}
           </ol>
         </details>
       </div>
-    </Frame>
+    </StudentPageShell>
   );
 }
+
 export async function FlashAttemptPage({ id }: { id: string }) {
-  const { user } = await context(Role.STUDENT, PERMISSIONS.FLASH_SUBMIT);
+  const { user, institute } = await context(
+    Role.STUDENT,
+    PERMISSIONS.FLASH_SUBMIT,
+  );
   const initial = await studentFlashState(user, id).catch((error) => {
     if (error instanceof FlashError) notFound();
     throw error;
   });
   return (
-    <Frame role={Role.STUDENT} title="Flash Anzan Player">
+    <PracticeFocusShell
+      instituteName={institute?.name ?? "Institute"}
+      instituteLogoUrl={institute?.logoUrl}
+      title="Flash Anzan"
+      subtitle={
+        initial.status === "IN_PROGRESS"
+          ? "Stay on this screen until your attempt finishes."
+          : "Review your saved attempt."
+      }
+      exitHref="/student/flash-anzan"
+      exitLabel="Exit"
+      skipLabel="Skip to playback"
+    >
       <FlashStudentPlayer initial={initial} />
-    </Frame>
+    </PracticeFocusShell>
   );
 }

@@ -126,7 +126,6 @@ export function LearningJourney({
     <section className="learning-map" aria-labelledby="learning-path-title">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="dashboard-eyebrow">Your progress, mapped</p>
           <h2 id="learning-path-title">Your learning path</h2>
         </div>
         <DashboardLink href="/student/practice">Practice space</DashboardLink>
@@ -211,20 +210,13 @@ export function WeeklyPracticeBeads({
           </i>
         ))}
       </div>
-      <div
-        className="practice-week-days"
-        aria-label="Your last seven days of timed practice"
-      >
+      <div className="practice-week-days" aria-label="Days you practiced">
         {days.map((day) => (
-          <div
-            key={day.date}
-            data-active={day.sessions > 0}
-            title={`${day.date}: ${day.sessions} finished timed attempts`}
-          >
+          <div key={day.date} data-active={day.sessions > 0}>
             <span>{day.label}</span>
-            <strong>{day.sessions || "·"}</strong>
+            <strong>{day.sessions > 0 ? "✓" : "·"}</strong>
             <span className="sr-only">
-              {day.date}, {day.sessions} finished timed attempts
+              {day.sessions > 0 ? "Practiced" : "No timed practice"}
             </span>
           </div>
         ))}
@@ -234,8 +226,7 @@ export function WeeklyPracticeBeads({
         label="Weekly practice-day progress"
       />
       <p className="dashboard-caption mt-3">
-        Each bead is one distinct practice day. Counts below show finished
-        attempts.
+        Each bead is one distinct practice day.
       </p>
     </section>
   );

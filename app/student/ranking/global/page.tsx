@@ -10,43 +10,25 @@ import {
   globalRankingHref,
   parseGlobalRankingLevelStep,
 } from "@/lib/global-ranking";
-import { parseLeaderboardPeriod, formatStrictHundredPolicy } from "@/lib/ranking";
+import {
+  parseLeaderboardPeriod,
+  formatStrictHundredPolicy,
+} from "@/lib/ranking";
 import { getGlobalLeaderboard } from "@/server/ranking";
 import { loadStudentPageContext } from "@/server/student-page";
 import { StudentPageShell } from "@/components/student/student-page-shell";
 import { RankingTabs } from "@/components/student/ranking-tabs";
 import { GlobalRankingFilters } from "@/components/student/global-ranking-filters";
 import { GlobalRankingStepTabs } from "@/components/student/global-ranking-step-tabs";
-import { RankingLeaderboardTable } from "@/components/student/ranking-leaderboard-table";
+import {
+  StudentRankSummary,
+  StudentStandings,
+} from "@/components/student/student-standings";
 import { EmptyState } from "@/components/ui/empty-state";
 
 export const metadata: Metadata = {
   title: "Global elite ranking",
 };
-
-function buildGlobalSubtitle(
-  myRank: number | undefined,
-  total: number,
-  filters: {
-    period: "all" | "week" | "month";
-    levelStepName: string;
-  },
-): string {
-  const parts: string[] = [];
-
-  if (myRank !== undefined) {
-    parts.push(`Elite rank #${myRank} of ${total} globally`);
-  } else {
-    parts.push("Bonus elite board across all institutes");
-  }
-
-  parts.push(`· ${filters.levelStepName}`);
-
-  if (filters.period === "week") parts.push("(last 7 days)");
-  else if (filters.period === "month") parts.push("(last 30 days)");
-
-  return parts.join(" ") + ".";
-}
 
 export default async function StudentGlobalRankingPage({
   searchParams,
@@ -60,7 +42,11 @@ export default async function StudentGlobalRankingPage({
   const levelStep = parseGlobalRankingLevelStep(params.step);
 
   // Always compare one curriculum step — redirect missing/invalid URLs.
-  if (!params.step || params.step === "all" || params.step !== String(levelStep)) {
+  if (
+    !params.step ||
+    params.step === "all" ||
+    params.step !== String(levelStep)
+  ) {
     redirect(globalRankingHref(levelStep, period));
   }
 
@@ -79,12 +65,15 @@ export default async function StudentGlobalRankingPage({
       user={student}
       institute={institute}
       title="Global elite ranking"
-      subtitle={buildGlobalSubtitle(myRank?.rank, leaderboard.length, {
-        period,
-        levelStepName,
-      })}
+      subtitle="Compare results across institutes at the same curriculum step."
     >
       <RankingTabs active="global" />
+
+      <StudentRankSummary
+        standing={myRank}
+        total={leaderboard.length}
+        step={levelStepName}
+      />
 
       <GlobalRankingStepTabs activeStep={levelStep} period={period} />
 
@@ -97,7 +86,10 @@ export default async function StudentGlobalRankingPage({
 
       <p className="mb-4 text-sm text-muted-foreground">
         Bonus elite board — stricter than your{" "}
-        <Link href="/student/ranking" className="text-primary hover:underline">
+        <Link
+          href="/student/ranking"
+          className="text-primary underline underline-offset-4"
+        >
           institute ranking
         </Link>
         . Comparing {levelStepName} across all active institutes
@@ -114,8 +106,8 @@ export default async function StudentGlobalRankingPage({
 
       {!myRank && leaderboard.length > 0 && (
         <p className="mb-4 text-sm text-muted-foreground">
-          {formatStrictHundredPolicy(period)} at {levelStepName} in this view and
-          pass at least one in time to appear here.
+          {formatStrictHundredPolicy(period)} at {levelStepName} in this view
+          and pass at least one in time to appear here.
         </p>
       )}
 
@@ -126,9 +118,9 @@ export default async function StudentGlobalRankingPage({
           description={`${formatStrictHundredPolicy(period)} at ${levelStepName}, with at least one in-time pass. Only ${formatGlobalRankingCompositionPolicy()} count toward this bonus board.`}
         />
       ) : (
-        <RankingLeaderboardTable
+        <StudentStandings
           rows={leaderboard}
-          currentStudentId={student.id}
+          studentId={student.id}
           showInstitute
         />
       )}
@@ -137,7 +129,8 @@ export default async function StudentGlobalRankingPage({
         <Globe className="size-3.5 shrink-0" aria-hidden />
         Global elite ranking uses the default curriculum rules for each step and{" "}
         {formatGlobalRankingCompositionPolicy()} so times stay fair across
-        institutes. Your institute board remains the main place for daily progress.
+        institutes. Your institute board remains the main place for daily
+        progress.
       </p>
     </StudentPageShell>
   );

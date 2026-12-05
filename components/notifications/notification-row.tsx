@@ -38,10 +38,12 @@ const ICONS: Record<NotificationIconKey, LucideIcon> = {
 export function NotificationRow({
   item,
   compact = false,
+  studentInbox = false,
   onRead,
 }: {
   item: NotificationListItem;
   compact?: boolean;
+  studentInbox?: boolean;
   onRead?: () => void;
 }) {
   const router = useRouter();
@@ -63,6 +65,7 @@ export function NotificationRow({
     <Link
       href={item.href}
       onClick={handleNavigate}
+      data-inbox-unread={studentInbox ? unread : undefined}
       className={cn(
         "block transition-colors hover:bg-accent/50",
         compact ? "px-3 py-2.5" : "px-5 py-4",
@@ -113,6 +116,9 @@ export function NotificationRow({
               >
                 {formatNotificationTimestamp(item.createdAt)}
               </time>
+              {studentInbox && unread && (
+                <span className="sv-unread-label">Unread</span>
+              )}
             </div>
             {!compact && (
               <Badge variant="secondary" className="shrink-0">

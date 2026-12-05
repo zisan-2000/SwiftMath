@@ -17,11 +17,14 @@ interface InstallGuideContentProps {
   showActions?: boolean;
 }
 
-function PlatformInstructions({
+export function PlatformInstructions({
   platform,
   canNativeInstall,
   onInstall,
-}: Pick<InstallGuideContentProps, "platform" | "canNativeInstall" | "onInstall">) {
+}: Pick<
+  InstallGuideContentProps,
+  "platform" | "canNativeInstall" | "onInstall"
+>) {
   if (platform === "ios-safari") {
     return <IosInstallSteps />;
   }
@@ -108,13 +111,15 @@ export function InstallGuideContent({
     <div className={isPage ? "space-y-6" : "space-y-4"}>
       {isPage ? (
         <div>
-          <p className="text-sm font-medium text-primary">Recommended for students</p>
+          <p className="text-sm font-medium text-primary">
+            Recommended for students
+          </p>
           <h2 className="mt-1 text-2xl font-bold tracking-tight text-foreground">
             ফোনে {appName} রাখুন
           </h2>
           <p className="mt-2 text-sm text-muted-foreground">
-            Add {appName} to your phone like an app — faster practice, fewer missed
-            exams.
+            Add {appName} to your phone like an app — faster practice, fewer
+            missed exams.
           </p>
         </div>
       ) : null}

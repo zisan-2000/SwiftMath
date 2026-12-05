@@ -4,11 +4,11 @@ import {
   WeeklyPracticeBeads,
 } from "./learning-journey";
 import type { ReactNode } from "react";
-import { BookMarked, Flame, Play, Trophy } from "lucide-react";
+import Link from "next/link";
+import { ArrowUpRight, BookMarked, Flame, Play, Trophy } from "lucide-react";
 import type { InstitutePracticeAnalytics } from "@/server/analytics";
 import type { StudentGamificationSummary } from "@/server/student-gamification";
 import type { StudentClassPerformanceHistory } from "@/components/class-performance-history";
-import { PracticeActivityChart } from "@/components/practice-activity-chart";
 import { StudentBadgesPanel } from "@/components/student/student-badges-panel";
 import {
   DashboardLink,
@@ -27,6 +27,47 @@ export interface StudentDashboardProps {
   rank: { rank: number | null; totalQualified: number };
   classPerformance: StudentClassPerformanceHistory;
   nextAction: ReactNode;
+  upcomingHomework?: { title: string; due: string } | null;
+}
+
+function StudentPracticeActivity({
+  days,
+}: {
+  days: StudentDashboardProps["practice"]["daily"];
+}) {
+  const peak = Math.max(1, ...days.map((day) => day.sessions));
+  return (
+    <figure
+      className="sv-practice-activity"
+      aria-labelledby="practice-activity-title"
+    >
+      <figcaption>
+        <h2 id="practice-activity-title">Practice activity</h2>
+        <p>Finished timed sessions over the last 7 days</p>
+      </figcaption>
+      <div className="sv-activity-legend" aria-hidden="true">
+        <span>Finished</span>
+        <span>Passed</span>
+      </div>
+      <ul className="sv-activity-bars">
+        {days.map((day) => (
+          <li key={day.date}>
+            <span className="sr-only">
+              {day.label}: {day.sessions} finished, {day.passed} passed.
+            </span>
+            <div className="sv-activity-day" aria-hidden="true">
+              <strong>{day.sessions}</strong>
+              <div className="sv-activity-track">
+                <span style={{ height: `${(day.sessions / peak) * 100}%` }} />
+                <span style={{ height: `${(day.passed / peak) * 100}%` }} />
+              </div>
+              <small>{day.label}</small>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </figure>
+  );
 }
 
 function AcademicRecords({
@@ -74,52 +115,67 @@ export function StudentDashboard({
   rank,
   classPerformance,
   nextAction,
+  upcomingHomework,
 }: StudentDashboardProps) {
   return (
     <div className="dashboard-page student-dashboard" data-dashboard="student">
-      <section
-        className="student-learning-hero"
-        aria-label="Your personal learning space"
-      >
-        <div className="student-hero-copy">
-          <p className="dashboard-eyebrow">Your personal learning journey</p>
-          <h2 className="dashboard-display">
-            Ready for your next
-            <br />
-            <em>“I did it!”</em>
+      <section className="sv-journey-hero" aria-labelledby="sv-welcome">
+        <div className="sv-hero-welcome">
+          <h2 id="sv-welcome">
+            Welcome, {studentName.trim().split(/\s+/)[0] || studentName}.
           </h2>
-          <p className="dashboard-description">
-            Welcome back, {studentName.split(" ")[0] || studentName}.
-            {currentLevel
-              ? `Let’s keep building with ${currentLevel}.`
-              : "Your teacher will help you get started."}
-          </p>
-          <div className="student-identity">
-            <span>
-              Academic level<strong>{academicLevel ?? "Not assigned"}</strong>
-            </span>
-            <span>
-              Your group<strong>{groupName ?? "Not assigned"}</strong>
-            </span>
-          </div>
-          <div className="student-hero-highlights">
-            <span>
-              <Flame className="size-4" aria-hidden="true" />
-              <strong>{gamification.streakDays}</strong> day streak
-            </span>
-            <span>
-              <Trophy className="size-4" aria-hidden="true" />
-              <strong>{gamification.earnedBadgeCount}</strong> badges earned
-            </span>
-          </div>
-          <AbacusIllustration />
+          <dl className="sv-inline-facts">
+            <div>
+              <dt>Academic level</dt>
+              <dd>{academicLevel ?? "Not assigned"}</dd>
+            </div>
+            <div>
+              <dt>Your group</dt>
+              <dd>{groupName ?? "Not assigned"}</dd>
+            </div>
+          </dl>
+          <div className="sv-next-action">{nextAction}</div>
         </div>
-        <div className="student-next-action">{nextAction}</div>
+        <div className="sv-hero-art">
+          <AbacusIllustration />
+          <p>
+            <Flame size={18} aria-hidden="true" />{" "}
+            <strong>{gamification.streakDays}</strong> day streak
+          </p>
+        </div>
       </section>
 
-      <div className="student-journey-layout">
+      <div className="sv-home-track">
         <LearningJourney currentLevel={currentLevel} stats={gamification} />
+        <section
+          className="sv-homework-note"
+          aria-labelledby="sv-homework-note"
+        >
+          <BookMarked aria-hidden="true" />
+          <h2 id="sv-homework-note">Homework</h2>
+          {upcomingHomework ? (
+            <>
+              <strong>{upcomingHomework.title}</strong>
+              <p>Due {upcomingHomework.due}</p>
+            </>
+          ) : (
+            <p>Open your assignments to see deadlines and teacher feedback.</p>
+          )}
+          <Link href="/student/homework">
+            Open homework <ArrowUpRight size={16} aria-hidden="true" />
+          </Link>
+        </section>
+      </div>
+
+      <div className="sv-home-rhythm">
         <WeeklyPracticeBeads stats={gamification} days={practice.daily} />
+        {practice.totalSessions > 0 ? (
+          <StudentPracticeActivity days={practice.daily} />
+        ) : (
+          <DashboardNotice title="A fresh start for your practice" icon={Play}>
+            Finish a timed practice to see your activity here.
+          </DashboardNotice>
+        )}
       </div>
 
       <DashboardSection
@@ -167,19 +223,6 @@ export function StudentDashboard({
           />
         </div>
       </DashboardSection>
-
-      {practice.totalSessions > 0 ? (
-        <PracticeActivityChart
-          data={practice.daily}
-          empty={!practice.totalSessions}
-          description="Your finished timed attempts over the last 7 days"
-        />
-      ) : (
-        <DashboardNotice title="A fresh start for your practice" icon={Play}>
-          Finish a timed practice to see your activity here. Your results will
-          always come from your own attempts.
-        </DashboardNotice>
-      )}
 
       <DashboardSection
         eyebrow="Learning beyond practice"

@@ -4,36 +4,32 @@ import { Trophy } from "lucide-react";
 
 import { prisma } from "@/lib/prisma";
 import { ACTIVE_LEVEL_FILTER } from "@/lib/active-levels";
-import { parseLeaderboardPeriod, formatStrictHundredPolicy } from "@/lib/ranking";
+import {
+  parseLeaderboardPeriod,
+  formatStrictHundredPolicy,
+} from "@/lib/ranking";
 import { getInstituteLeaderboard } from "@/server/ranking";
 import { loadStudentPageContext } from "@/server/student-page";
 import { StudentPageShell } from "@/components/student/student-page-shell";
 import { RankingTabs } from "@/components/student/ranking-tabs";
 import { RankingFilters } from "@/components/student/ranking-filters";
-import { RankingLeaderboardTable } from "@/components/student/ranking-leaderboard-table";
+import {
+  StudentRankSummary,
+  StudentStandings,
+} from "@/components/student/student-standings";
 import { EmptyState } from "@/components/ui/empty-state";
 
 export const metadata: Metadata = {
   title: "Ranking",
 };
 
-function buildRankingSubtitle(
-  myRank: number | undefined,
-  total: number,
-  filters: {
-    scope: "all" | "group";
-    groupName: string | null;
-    period: "all" | "week" | "month";
-    levelName: string | null;
-  },
-): string {
-  const parts: string[] = [];
-
-  if (myRank !== undefined) {
-    parts.push(`You're ranked #${myRank} of ${total}`);
-  } else {
-    parts.push("Institute leaderboard");
-  }
+function buildRankingSubtitle(filters: {
+  scope: "all" | "group";
+  groupName: string | null;
+  period: "all" | "week" | "month";
+  levelName: string | null;
+}) {
+  const parts = ["Institute leaderboard"];
 
   if (filters.scope === "group" && filters.groupName) {
     parts.push(`in ${filters.groupName}`);
@@ -59,7 +55,8 @@ export default async function StudentRankingPage({
 
   const period = parseLeaderboardPeriod(params.period);
   const scope = params.scope === "group" ? "group" : "all";
-  const levelParam = params.level && params.level !== "all" ? params.level : "all";
+  const levelParam =
+    params.level && params.level !== "all" ? params.level : "all";
 
   const [studentRow, levels] = await Promise.all([
     prisma.user.findUnique({
@@ -107,18 +104,16 @@ export default async function StudentRankingPage({
       user={student}
       institute={institute}
       title="Ranking"
-      subtitle={buildRankingSubtitle(
-        myRank?.rank,
-        leaderboard.length,
-        {
-          scope: filterValues.scope,
-          groupName,
-          period,
-          levelName: selectedLevelName,
-        },
-      )}
+      subtitle={buildRankingSubtitle({
+        scope: filterValues.scope,
+        groupName,
+        period,
+        levelName: selectedLevelName,
+      })}
     >
       <RankingTabs active="institute" />
+
+      <StudentRankSummary standing={myRank} total={leaderboard.length} />
 
       <RankingFilters
         values={filterValues}
@@ -136,7 +131,10 @@ export default async function StudentRankingPage({
             ? " in the last 30 days"
             : ""}
         . Looking for cross-institute standings? Try{" "}
-        <Link href="/student/ranking/global" className="text-primary hover:underline">
+        <Link
+          href="/student/ranking/global"
+          className="text-primary underline underline-offset-4"
+        >
           Global elite
         </Link>
         .
@@ -156,10 +154,7 @@ export default async function StudentRankingPage({
           description={`${formatStrictHundredPolicy(period)}, with at least one in-time pass.`}
         />
       ) : (
-        <RankingLeaderboardTable
-          rows={leaderboard}
-          currentStudentId={student.id}
-        />
+        <StudentStandings rows={leaderboard} studentId={student.id} />
       )}
     </StudentPageShell>
   );

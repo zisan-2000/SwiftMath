@@ -33,6 +33,7 @@ export function StudentPageShell({
       subtitle={subtitle}
       actions={actions}
       dashboard={dashboard}
+      studentPortal
     >
       {children}
     </AppShell>
