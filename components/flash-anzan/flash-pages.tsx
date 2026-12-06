@@ -3,9 +3,8 @@ import { notFound, redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { AppShell } from "@/components/app-shell";
 import { StudentPageShell } from "@/components/student/student-page-shell";
-import { PracticeFocusShell } from "@/components/student/practice-focus-shell";
-import { StudentNumberRail } from "@/components/student/student-illustrations";
-import { formatDhakaDateTime } from "@/lib/homework-schedule";
+import { PlatformLogo } from "@/components/brand/platform-logo";
+import { FlashStudentCenter } from "./flash-student-center";
 import { Button } from "@/components/ui/button";
 import { requireRole } from "@/lib/session";
 import { Role } from "@/lib/generated/prisma/enums";
@@ -32,7 +31,7 @@ import {
   FlashLevelForm,
   FlashPromotionButton,
 } from "./flash-workspace-controls";
-import { FlashStudentPlayer, StartFlashButton } from "./flash-student-player";
+import { FlashStudentPlayer } from "./flash-student-player";
 
 async function context(
   role: Role,
@@ -312,146 +311,37 @@ export async function FlashSetPage({
   );
 }
 export async function FlashStudentPage() {
-  const { user, institute } = await context(
-    Role.STUDENT,
-    PERMISSIONS.FLASH_SUBMIT,
-  );
+  const { user, institute } = await context(Role.STUDENT, PERMISSIONS.FLASH_SUBMIT);
   const data = await studentFlashWorkspace(user);
-  const now = data.serverNow;
   return (
-    <StudentPageShell
-      user={user}
-      institute={institute}
-      title="Flash Anzan"
-      subtitle="Follow the numbers, then enter the total."
-    >
-      <div className="space-y-6">
-        <section className="sv-flash-intro">
-          <div>
-            <p className="sv-kicker">Your Flash level</p>
-            <h2>
-              {data.progress?.level.name ?? "Start at the first active level"}
-            </h2>
-            <p>
-              Keep the app open during playback. Leaving or refreshing
-              interrupts an attempt.
-            </p>
-          </div>
-          <StudentNumberRail />
-        </section>
-        <section
-          className="sv-flash-assignments"
-          aria-labelledby="flash-assignments-title"
-        >
-          <h2 id="flash-assignments-title">Assigned exercises</h2>
-          {data.recipients.map((r) => {
-            const a = r.assignment;
-            const inProgress = r.attempts.some(
-              (attempt) => attempt.status === "IN_PROGRESS",
-            );
-            const available =
-              a.status === "ACTIVE" &&
-              a.opensAt.getTime() <= now &&
-              (!a.dueAt || a.dueAt.getTime() > now) &&
-              r.attempts.length < a.attemptLimit;
-            let status = "Ready";
-            if (inProgress) status = "In progress";
-            else if (a.status !== "ACTIVE") status = "Assignment closed";
-            else if (a.opensAt.getTime() > now) status = "Upcoming";
-            else if (a.dueAt && a.dueAt.getTime() <= now)
-              status = "Past deadline";
-            else if (!available) status = "Attempt limit reached";
-
-            return (
-              <article className="sv-flash-assignment" key={r.id}>
-                <div className="space-y-2">
-                  <p className="sv-kicker">{a.level.name}</p>
-                  <h3 className="text-xl font-semibold">{a.name}</h3>
-                  <p className="text-sm text-muted-foreground">
-                    {a.questionCount} questions · {r.attempts.length}/
-                    {a.attemptLimit} attempts
-                  </p>
-                  <p className="text-sm text-muted-foreground">
-                    Opens {formatDhakaDateTime(a.opensAt)}{" "}
-                    {a.dueAt ? `· Due ${formatDhakaDateTime(a.dueAt)}` : ""}
-                  </p>
-                </div>
-                <div className="sv-flash-entry">
-                  <p>{status}</p>
-                  <StartFlashButton
-                    recipientId={r.id}
-                    disabled={!available && !inProgress}
-                  />
-                </div>
-                {r.attempts.length > 0 && (
-                  <details className="sv-flash-history">
-                    <summary>Attempt history ({r.attempts.length})</summary>
-                    {r.attempts.map((t) => (
-                      <Link
-                        className="block border-t border-border py-3 text-sm hover:underline"
-                        href={`/student/flash-anzan/${t.id}`}
-                        key={t.id}
-                      >
-                        Attempt {t.attemptNumber} ·{" "}
-                        {t.status.replaceAll("_", " ").toLowerCase()}{" "}
-                        {t.status !== "IN_PROGRESS"
-                          ? `· ${t.accuracy.toFixed(0)}%`
-                          : "· Open"}
-                      </Link>
-                    ))}
-                  </details>
-                )}
-              </article>
-            );
-          })}
-          {!data.recipients.length && (
-            <p className="flash-panel text-sm text-muted-foreground">
-              No Flash Anzan exercises assigned yet.
-            </p>
-          )}
-        </section>
-        <details className="flash-panel">
-          <summary className="cursor-pointer font-semibold">
-            Flash level history ({data.history.length})
-          </summary>
-          <ol className="mt-4 space-y-2">
-            {data.history.map((h) => (
-              <li key={h.id} className="text-sm">
-                {h.fromName} → {h.toName ?? "All levels completed"} · {h.status}{" "}
-                · {formatDhakaDateTime(h.createdAt)}
-              </li>
-            ))}
-          </ol>
-        </details>
-      </div>
+    <StudentPageShell user={user} institute={institute} title="Flash Anzan" subtitle="Watch the signed numbers, then enter the total.">
+      <FlashStudentCenter data={data} />
     </StudentPageShell>
   );
 }
 
 export async function FlashAttemptPage({ id }: { id: string }) {
-  const { user, institute } = await context(
-    Role.STUDENT,
-    PERMISSIONS.FLASH_SUBMIT,
-  );
+  const { user, institute } = await context(Role.STUDENT, PERMISSIONS.FLASH_SUBMIT);
   const initial = await studentFlashState(user, id).catch((error) => {
     if (error instanceof FlashError) notFound();
     throw error;
   });
   return (
-    <PracticeFocusShell
-      instituteName={institute?.name ?? "Institute"}
-      instituteLogoUrl={institute?.logoUrl}
-      title="Flash Anzan"
-      subtitle={
-        initial.status === "IN_PROGRESS"
-          ? "Stay on this screen until your attempt finishes."
-          : "Review your saved attempt."
-      }
-      exitHref="/student/flash-anzan"
-      exitLabel="Exit"
-      skipLabel="Skip to playback"
-    >
-      <FlashStudentPlayer initial={initial} />
-    </PracticeFocusShell>
+    <div className="atelier-theme flash-attempt-shell">
+      <a className="flash-skip-link" href="#flash-attempt-main">Skip to attempt</a>
+      <header className="flash-focus-header">
+        <div>
+          {institute?.logoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={institute.logoUrl} alt="" />
+          ) : <PlatformLogo variant="mark" alt="" sizes="32px" />}
+          <span>{institute?.name ?? "Institute"}</span>
+        </div>
+        <Link href="/student/flash-anzan">Flash Anzan Center</Link>
+      </header>
+      <main id="flash-attempt-main" tabIndex={-1}>
+        <FlashStudentPlayer key={id} initial={initial} />
+      </main>
+    </div>
   );
 }

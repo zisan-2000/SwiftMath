@@ -12,7 +12,7 @@ import {
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/lib/generated/prisma/client";
 import { PERMISSIONS, FLASH_STAFF_PERMISSIONS } from "@/lib/permissions";
-import { flashWindows, type FlashSetInput } from "@/lib/flash-anzan";
+import { FLASH_MIN_DELIVERY_GAP_MS, flashWindows, type FlashSetInput } from "@/lib/flash-anzan";
 
 const ctx = vi.hoisted(() => ({ db: null as unknown as PrismaClient }));
 vi.mock("server-only", () => ({}));
@@ -64,6 +64,7 @@ describe.skipIf(!url)(
     });
     beforeEach(async () => {
       vi.stubEnv("FLASH_ANZAN_ENABLED", "true");
+      vi.stubEnv("BETTER_AUTH_SECRET", "synthetic-flash-playback-integration-key");
       const institute = await db().institute.create({
         data: { name: "Flash synthetic institute", slug: randomUUID() },
       });
@@ -179,14 +180,26 @@ describe.skipIf(!url)(
         where: { id },
       });
       for (const w of flashWindows(config)) {
-        vi.setSystemTime(attempt.startedAt.getTime() + w.answerStart + 100);
-        await api.studentFlashState(student, id, {
-          position: w.position,
-          answer: answers[w.position],
-        });
+        await playRound(id, attempt.startedAt, w, answers[w.position]);
       }
       vi.setSystemTime(attempt.expiresAt.getTime() + 10);
       return api.studentFlashState(student, id);
+    }
+    async function playRound(
+      id: string, startedAt: Date, window: ReturnType<typeof flashWindows>[number],
+      answer: number | null | undefined,
+    ) {
+      vi.setSystemTime(startedAt.getTime() + window.start);
+      const state = await api.studentFlashState(student, id);
+      expect(state.question?.position).toBe(window.position);
+      const token = state.question?.playbackToken;
+      expect(token).toMatch(/^[0-9a-f]{64}$/);
+      vi.setSystemTime(startedAt.getTime() + window.answerStart + 100);
+      const result = await api.studentFlashState(student, id,
+        answer === undefined ? undefined : { position: window.position, answer },
+        { position: window.position, token: token! });
+      expect(result.playbackAcknowledged).toBe(window.position);
+      return result;
     }
     it("captures group recipients and immutable questions/timing; edits do not affect assignments", async () => {
       expect(
@@ -461,6 +474,63 @@ describe.skipIf(!url)(
         }),
       ).toBe(0);
     });
+    it("finalizes a disconnected partially played attempt as interrupted even when expiry reads race", async () => {
+      await db().flashAnzanLevel.update({
+        where: { id: levelId }, data: { minAccuracy: 50, requiredPasses: 1 },
+      });
+      const id = await start(student, recipientId);
+      const attempt = await db().flashAnzanAttempt.findUniqueOrThrow({ where: { id } });
+      const [first, second] = flashWindows(config);
+      await playRound(id, attempt.startedAt, first, 8);
+      vi.setSystemTime(attempt.startedAt.getTime() + second.start);
+      // The server sends this response, but the disconnected Player never receives it.
+      const dropped = await api.studentFlashSequence(student, id, 1);
+      expect(dropped).toMatchObject({ status: "ready" });
+      vi.setSystemTime(attempt.expiresAt.getTime() + 1);
+      const results = await Promise.all([
+        api.studentFlashState(student, id),
+        api.studentFlashState(student, id),
+      ]);
+      for (const result of results) {
+        expect(result).toMatchObject({ status: "INTERRUPTED", accuracy: 50, qualified: false });
+        expect(result.answers[1].studentAnswer).toBeNull();
+      }
+      expect(await db().flashAnzanPromotion.count({ where: { studentId: student.id } })).toBe(0);
+      expect((await db().flashAnzanProgress.findUniqueOrThrow({ where: { studentId: student.id } })).levelId).toBe(levelId);
+      const next = await api.startFlashAttempt(student, recipientId);
+      expect(await db().flashAnzanAttempt.findUniqueOrThrow({ where: { id: next.id } })).toMatchObject({ attemptNumber: 2 });
+    });
+    it("counts a played but unanswered round and records each acknowledgement only once", async () => {
+      await db().flashAnzanLevel.update({
+        where: { id: levelId }, data: { minAccuracy: 50, requiredPasses: 1 },
+      });
+      const id = await start(student, recipientId);
+      const attempt = await db().flashAnzanAttempt.findUniqueOrThrow({ where: { id } });
+      const [first, second] = flashWindows(config);
+      await playRound(id, attempt.startedAt, first, 8);
+      const epoch = attempt.startedAt.getTime();
+      vi.setSystemTime(epoch + second.start);
+      const { question } = await api.studentFlashState(student, id);
+      expect(question?.position).toBe(1);
+      const receipt = { position: 1, token: question!.playbackToken! };
+      vi.setSystemTime(epoch + second.answerStart - 1);
+      expect(await api.studentFlashState(student, id, undefined, receipt)).toMatchObject({ playbackRetryAfterMs: 1 });
+      await expect(api.studentFlashState(student, id, undefined, { ...receipt, position: 0 })).rejects.toThrow(/invalid/);
+      await expect(api.studentFlashState(otherStudent, id, undefined, receipt)).rejects.toThrow(/not found/);
+      vi.setSystemTime(epoch + second.answerStart);
+      await Promise.all([
+        api.studentFlashState(student, id, undefined, receipt),
+        api.studentFlashState(student, id, undefined, receipt),
+      ]);
+      expect(await db().flashAnzanEvent.count({
+        where: { targetId: id, kind: "ROUND_PLAYBACK_ACKNOWLEDGED" },
+      })).toBe(2);
+      vi.setSystemTime(attempt.expiresAt.getTime() + 1);
+      const saved = await api.studentFlashState(student, id);
+      expect(saved).toMatchObject({ status: "COMPLETED", accuracy: 50, qualified: true });
+      expect(saved.answers[1].studentAnswer).toBeNull();
+      expect(await db().flashAnzanPromotion.count({ where: { studentId: student.id } })).toBe(1);
+    });
     it("serializes double Start without duplicate attempts", async () => {
       const ids = await Promise.all([
         start(student, recipientId),
@@ -498,11 +568,7 @@ describe.skipIf(!url)(
       const id = await start(student, recipientId),
         a = await db().flashAnzanAttempt.findUniqueOrThrow({ where: { id } });
       for (const w of flashWindows(config)) {
-        vi.setSystemTime(a.startedAt.getTime() + w.answerStart + 100);
-        await api.studentFlashState(student, id, {
-          position: w.position,
-          answer: [8, 7][w.position],
-        });
+        await playRound(id, a.startedAt, w, [8, 7][w.position]);
       }
       vi.setSystemTime(a.expiresAt.getTime() + 1);
       const results = await Promise.all([
@@ -813,11 +879,7 @@ describe.skipIf(!url)(
       const id = await start(student, recipientId),
         a = await db().flashAnzanAttempt.findUniqueOrThrow({ where: { id } });
       for (const w of flashWindows(config)) {
-        vi.setSystemTime(a.startedAt.getTime() + w.answerStart + 100);
-        await api.studentFlashState(student, id, {
-          position: w.position,
-          answer: [8, 7][w.position],
-        });
+        await playRound(id, a.startedAt, w, [8, 7][w.position]);
       }
       vi.setSystemTime(a.expiresAt.getTime() + 1);
       await expect(start(student, recipientId)).rejects.toThrow(
@@ -848,6 +910,121 @@ describe.skipIf(!url)(
       expect(first.fresh).toBe(true);
       expect(second).toEqual({ id: first.id, fresh: false });
     });
+    it.each([["END", 0], ["EACH", 500]] as const)("enforces the graded release boundary in both paths for %s with configured gap %i", async (answerMode, questionGapMs) => {
+      const set: FlashSetInput = {
+        ...config, answerMode, questionGapMs,
+        questions: [{ terms: [9, -4] }, { terms: [-8, 1], questionGapMs: 1700 }, { terms: [6, -6] }],
+      };
+      const created = await api.saveFlashSet(teacher, set, { id: setId, revision: 1, publish: true });
+      const assignment = await api.assignFlashSet(teacher, {
+        setId: created.id, levelId, groupId, studentId: student.id,
+        opensAt: new Date(Date.now() - 60000).toISOString(), attemptLimit: 2,
+      });
+      const recipient = await db().flashAnzanAssignmentRecipient.findFirstOrThrow({ where: { assignmentId: assignment } });
+      const windows = flashWindows(set, FLASH_MIN_DELIVERY_GAP_MS);
+      const durationMs = windows.at(-1)!.end;
+      expect((await api.studentFlashWorkspace(student)).recipients.find((entry) => entry.id === recipient.id)).toMatchObject({
+        assignment: { durationMs, deliveryGap: { min: 1000, max: 1700 } },
+      });
+      const id = await start(student, recipient.id);
+      const attempt = await db().flashAnzanAttempt.findUniqueOrThrow({ where: { id } });
+      const ms = attempt.startedAt.getTime();
+      const [first, second, third] = windows;
+      expect(attempt.ruleSnapshot).toMatchObject({ minimumDeliveryGapMs: 1000 });
+      expect(attempt.expiresAt.getTime() - ms).toBe(durationMs);
+      expect(second.start - first.answerEnd).toBe(1000);
+      expect(third.start - second.answerEnd).toBe(1700);
+      vi.setSystemTime(ms + first.answerEnd - 1);
+      expect(await api.studentFlashSequence(student, id, 1)).toEqual({ status: "early", retryAfterMs: 1 });
+      expect(await api.studentFlashSequence(student, id, 2)).toEqual({ status: "unavailable" });
+      expect(await api.studentFlashSequence(otherStudent, id, 1)).toEqual({ status: "unavailable" });
+      await expect(api.studentFlashSequence(foreign, id, 1)).rejects.toThrow();
+      let state = await api.studentFlashState(student, id);
+      expect(state.question).toMatchObject({ position: 0, terms: [9, -4] });
+      expect(state.windows).toEqual(windows);
+      expect(state.answers.every(answer => answer.correctAnswer === undefined)).toBe(true);
+      expect((await db().flashAnzanAnswer.findFirstOrThrow({ where: { attemptId: id, position: 0 } })).lockedAt).toBeNull();
+      vi.setSystemTime(ms + first.answerEnd);
+      expect(await api.studentFlashSequence(student, id, 1)).toEqual({
+        status: "ready", sequence: { position: 1, terms: [-8, 1], playbackToken: expect.stringMatching(/^[0-9a-f]{64}$/) },
+      });
+      state = await api.studentFlashState(student, id, { position: 0, answer: 5 });
+      expect(state.question).toMatchObject({ position: 1, terms: [-8, 1] });
+      expect(state.answers[0].studentAnswer).toBeNull();
+      expect(state.answers[0].correctAnswer).toBe(answerMode === "EACH" ? 5 : undefined);
+      expect(state.answers[1].correctAnswer).toBeUndefined();
+      vi.setSystemTime(ms + second.answerStart);
+      expect(await api.studentFlashSequence(student, id, 1)).toEqual({ status: "unavailable" });
+      vi.setSystemTime(ms + second.answerEnd);
+      expect(await api.studentFlashSequence(student, id, 2)).toEqual({ status: "early", retryAfterMs: 700 });
+      expect((await api.studentFlashState(student, id)).question).toBeNull();
+      vi.setSystemTime(ms + third.start - 1000);
+      expect(await api.studentFlashSequence(student, id, 2)).toMatchObject({ status: "ready", sequence: { position: 2, terms: [6, -6] } });
+      await api.studentFlashState(student, id, "interrupt");
+      expect(await api.studentFlashSequence(student, id, 2)).toEqual({ status: "unavailable" });
+    });
+    it("preserves legacy in-progress and terminal attempt timing while using the new release boundary", async () => {
+      const set = { ...config, questionGapMs: 0 };
+      const created = await api.saveFlashSet(teacher, set, { id: setId, revision: 1, publish: true });
+      const assignment = await api.assignFlashSet(teacher, {
+        setId: created.id, levelId, groupId, studentId: student.id,
+        opensAt: new Date(Date.now() - 60000).toISOString(), attemptLimit: 2,
+      });
+      const recipient = await db().flashAnzanAssignmentRecipient.findFirstOrThrow({ where: { assignmentId: assignment } });
+      const id = await start(student, recipient.id);
+      const attempt = await db().flashAnzanAttempt.findUniqueOrThrow({ where: { id } });
+      const legacyWindows = flashWindows(set);
+      const expiresAt = new Date(attempt.startedAt.getTime() + legacyWindows.at(-1)!.end);
+      const rule = { ...(attempt.ruleSnapshot as Record<string, string | number | boolean>) };
+      delete rule.minimumDeliveryGapMs;
+      await db().flashAnzanAttempt.update({ where: { id }, data: { ruleSnapshot: rule, expiresAt } });
+
+      vi.setSystemTime(attempt.startedAt.getTime() + legacyWindows[0].answerEnd - 1);
+      expect(await api.startFlashAttempt(student, recipient.id)).toEqual({ id, fresh: false });
+      expect(await api.studentFlashSequence(student, id, 1)).toEqual({ status: "early", retryAfterMs: 1 });
+      expect((await api.studentFlashState(student, id)).windows).toEqual(legacyWindows);
+      vi.setSystemTime(attempt.startedAt.getTime() + legacyWindows[0].answerEnd);
+      expect(await api.studentFlashSequence(student, id, 1)).toMatchObject({ status: "ready" });
+      vi.setSystemTime(expiresAt.getTime());
+      expect(await api.studentFlashState(student, id)).toMatchObject({ status: "INTERRUPTED", windows: legacyWindows });
+      expect(await db().flashAnzanAttempt.findUniqueOrThrow({ where: { id } })).toMatchObject({ ruleSnapshot: rule, expiresAt });
+    });
+    it("projects initial eligibility without creating progress, then rejects a newly inactive level on Start", async () => {
+      const assignment = () => api.studentFlashWorkspace(student).then(
+        (workspace) => workspace.recipients.find((entry) => entry.id === recipientId),
+      );
+      expect(await assignment()).toMatchObject({ status: "ready", remainingAttempts: 5 });
+      expect(await db().flashAnzanProgress.findUnique({ where: { studentId: student.id } })).toBeNull();
+      await db().flashAnzanLevel.update({ where: { id: levelId }, data: { isActive: false } });
+      await expect(start(student, recipientId)).rejects.toThrow(/current Flash level/);
+      expect(await assignment()).toMatchObject({ status: "inactive-level" });
+      expect(await db().flashAnzanAttempt.count({ where: { recipientId } })).toBe(0);
+    });
+    it("shows an existing attempt to check and blocks competing exercises", async () => {
+      const another = await api.assignFlashSet(teacher, {
+        setId, levelId, groupId, studentId: student.id,
+        opensAt: new Date(Date.now() - 60000).toISOString(), attemptLimit: 2,
+      });
+      const existing = await start(student, recipientId);
+      const workspace = await api.studentFlashWorkspace(student);
+      expect(workspace.attemptToCheck?.id).toBe(existing);
+      expect(workspace.recipients.find((r) => r.id === recipientId)).toMatchObject({
+        status: "check-attempt", remainingAttempts: 4,
+      });
+      const competing = workspace.recipients.find((r) => r.assignment.id === another)!;
+      expect(competing.status).toBe("other-attempt");
+      await expect(start(student, competing.id)).rejects.toThrow(/Finish your current/);
+    });
+    it("uses the persisted requirement for completed student review after level edits", async () => {
+      const id = await start(student, recipientId);
+      const active = await api.studentFlashState(student, id);
+      expect(active.resultDetails).toBeUndefined();
+      expect((await answerAll(id)).resultDetails?.minAccuracy).toBe(80);
+      await db().flashAnzanLevel.update({ where: { id: levelId }, data: { minAccuracy: 99 } });
+      expect(await api.studentFlashState(student, id)).toMatchObject({
+        qualified: true, accuracy: 100, resultDetails: { minAccuracy: 80 },
+      });
+    });
     it("rejects future and too-short availability windows", async () => {
       for (const window of [
         { opensAt: new Date(Date.now() + 60000).toISOString() },
@@ -867,6 +1044,10 @@ describe.skipIf(!url)(
         const r = await db().flashAnzanAssignmentRecipient.findFirstOrThrow({
           where: { assignmentId: id },
         });
+        const workspace = await api.studentFlashWorkspace(student);
+        expect(workspace.recipients.find((entry) => entry.id === r.id)?.status).toBe(
+          "dueAt" in window ? "too-late" : "upcoming",
+        );
         await expect(start(student, r.id)).rejects.toThrow();
       }
     });
@@ -881,7 +1062,7 @@ describe.skipIf(!url)(
       expect(
         (await db().flashAnzanAttempt.findUniqueOrThrow({ where: { id } }))
           .status,
-      ).toBe("COMPLETED");
+      ).toBe("INTERRUPTED");
     });
     it("rejects starting at a future level without previous level completion", async () => {
       const a = await api.assignFlashSet(teacher, {

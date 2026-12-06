@@ -1,4 +1,5 @@
 import "server-only";
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import {
@@ -9,9 +10,12 @@ import {
 import { can } from "@/server/permissions";
 import { teacherGroupScope, lockTeacherGroup } from "@/server/group-access";
 import { flashAnzanEnabled } from "@/server/flash-anzan-flag";
+import { flashAssignmentWindow, flashAttemptRestriction, flashExerciseRestriction } from "@/lib/flash-start-eligibility";
 import {
+  FLASH_MIN_DELIVERY_GAP_MS,
   FlashError,
   calculateFlashAnswer,
+  flashSequenceReleaseAt,
   flashWindows,
   integer,
   meetsFlashProgression,
@@ -19,6 +23,9 @@ import {
   validateFlashRule,
   validateFlashSet,
   type FlashRule,
+  type FlashPlaybackReceipt,
+  type FlashSequenceResponse,
+  type FlashSetInput,
   type FlashSnapshot,
 } from "@/lib/flash-anzan";
 
@@ -75,6 +82,11 @@ function assignmentScope(
 function snapshot(value: Prisma.JsonValue): FlashSnapshot {
   const v = value as unknown as FlashSnapshot;
   return { ...validateFlashSet(v), revision: v.revision };
+}
+function attemptWindows(config: FlashSetInput, ruleSnapshot: Prisma.JsonValue) {
+  // Attempts started before a minimum gap was saved retain their assignment timing.
+  const minimum = (ruleSnapshot as Prisma.JsonObject).minimumDeliveryGapMs;
+  return flashWindows(config, typeof minimum === "number" ? minimum : 0);
 }
 async function event(
   tx: Tx,
@@ -400,13 +412,13 @@ export async function saveFlashLevel(
     return row.id;
   });
 }
-async function initializeProgress(tx: Tx, student: Actor) {
-  const progress = await tx.flashAnzanProgress.findUnique({
+async function readProgressContext(db: Pick<Tx, "flashAnzanProgress" | "flashAnzanLevel" | "flashAnzanPromotion">, student: Actor) {
+  const progress = await db.flashAnzanProgress.findUnique({
     where: { studentId: student.id },
     include: { level: true },
   });
   if (progress) {
-    const completed = await tx.flashAnzanPromotion.findUnique({
+    const completed = await db.flashAnzanPromotion.findUnique({
       where: {
         studentId_fromLevelId: {
           studentId: student.id,
@@ -415,7 +427,7 @@ async function initializeProgress(tx: Tx, student: Actor) {
       },
     });
     if (completed?.status === "APPROVED" && completed.toLevelId === null) {
-      const next = await tx.flashAnzanLevel.findFirst({
+      const next = await db.flashAnzanLevel.findFirst({
         where: {
           instituteId: student.instituteId,
           isActive: true,
@@ -423,26 +435,33 @@ async function initializeProgress(tx: Tx, student: Actor) {
         },
         orderBy: { orderIndex: "asc" },
       });
-      if (next) {
-        const updated = await tx.flashAnzanProgress.update({
-          where: { studentId: student.id },
-          data: { levelId: next.id },
-          include: { level: true },
-        });
-        await event(tx, student, "PATH_EXTENDED", next.id, {
-          fromLevelId: progress.levelId,
-          toLevelId: next.id,
-        });
-        return updated;
-      }
+      return { progress, initialOrNext: next };
     }
-    return progress;
+    return { progress, initialOrNext: null };
   }
-  const first = await tx.flashAnzanLevel.findFirst({
+  const first = await db.flashAnzanLevel.findFirst({
     where: { instituteId: student.instituteId, isActive: true },
     orderBy: { orderIndex: "asc" },
   });
-  if (!first)
+  return { progress, initialOrNext: first };
+}
+
+async function initializeProgress(tx: Tx, student: Actor) {
+  const { progress, initialOrNext } = await readProgressContext(tx, student);
+  if (progress) {
+    if (!initialOrNext) return progress;
+    const updated = await tx.flashAnzanProgress.update({
+      where: { studentId: student.id },
+      data: { levelId: initialOrNext.id },
+      include: { level: true },
+    });
+    await event(tx, student, "PATH_EXTENDED", initialOrNext.id, {
+      fromLevelId: progress.levelId,
+      toLevelId: initialOrNext.id,
+    });
+    return updated;
+  }
+  if (!initialOrNext)
     throw new FlashError(
       "Your teacher needs to configure a Flash Anzan level first.",
     );
@@ -450,7 +469,7 @@ async function initializeProgress(tx: Tx, student: Actor) {
     data: {
       studentId: student.id,
       instituteId: student.instituteId,
-      levelId: first.id,
+      levelId: initialOrNext.id,
     },
     include: { level: true },
   });
@@ -492,28 +511,33 @@ export async function startFlashAttempt(actor: Actor, recipientId: string) {
         include: { level: true },
       }),
       now = new Date();
-    if (a.status !== "ACTIVE" || a.opensAt > now || (a.dueAt && a.dueAt <= now))
+    if (flashAssignmentWindow(a, now.getTime()) !== "open")
       throw new FlashError(
         "This assignment is unavailable, canceled or past its due time.",
       );
     const active = recipient.attempts.find((a) => a.status === "IN_PROGRESS");
     if (active) return { id: active.id, fresh: false }; // Idempotent double Start; no replay permit.
-    if (
-      await tx.flashAnzanAttempt.count({
+    const otherAttempt = await tx.flashAnzanAttempt.count({
         where: { recipient: { studentId: user.id }, status: "IN_PROGRESS" },
-      })
-    )
+      });
+    const capacity = flashAttemptRestriction(otherAttempt > 0, recipient.attempts.length, a.attemptLimit);
+    if (capacity === "other-attempt")
       throw new FlashError("Finish your current Flash Anzan attempt first.");
-    if (recipient.attempts.length >= a.attemptLimit)
+    if (capacity === "exhausted")
       throw new FlashError("You have used all attempts for this assignment.");
     const progress = await initializeProgress(tx, user);
-    if (!a.level.isActive || progress.levelId !== a.levelId)
+    const config = snapshot(a.snapshot);
+    const minimumDeliveryGapMs = FLASH_MIN_DELIVERY_GAP_MS;
+    const endMs = flashWindows(config, minimumDeliveryGapMs).at(-1)!.end;
+    const eligibility = flashExerciseRestriction({
+      levelId: a.levelId, levelActive: a.level.isActive, effectiveLevelId: progress.levelId,
+      dueAt: a.dueAt, now: now.getTime(), durationMs: endMs,
+    });
+    if (eligibility === "inactive-level" || eligibility === "different-level")
       throw new FlashError(
         `This assignment is for ${a.level.name}. Your current Flash level is ${progress.level.name}.`,
       );
-    const config = snapshot(a.snapshot);
-    const endMs = flashWindows(config).at(-1)!.end;
-    if (a.dueAt && now.getTime() + endMs > a.dueAt.getTime())
+    if (eligibility === "too-late")
       throw new FlashError(
         "There is not enough time left before the due time to start this set.",
       );
@@ -523,9 +547,7 @@ export async function startFlashAttempt(actor: Actor, recipientId: string) {
         recipientId,
         attemptNumber: recipient.attempts.length + 1,
         levelIdSnapshot: a.levelId,
-        ruleSnapshot: validateFlashRule(
-          a.level,
-        ) as unknown as Prisma.InputJsonValue,
+        ruleSnapshot: { ...validateFlashRule(a.level), minimumDeliveryGapMs },
         startedAt: now,
         expiresAt: new Date(now.getTime() + endMs),
         answers: {
@@ -559,6 +581,18 @@ async function finishAttempt(
   if (assignmentStatus.status !== "ACTIVE") status = "INTERRUPTED";
   const config = snapshot(attempt.recipient.assignment.snapshot),
     rule = validateFlashRule(attempt.ruleSnapshot as unknown as FlashRule);
+  if (status === "COMPLETED") {
+    const played = await tx.flashAnzanEvent.count({
+      where: {
+        id: { in: config.questions.map((_, position) => playbackEventId(id, position)) },
+        instituteId: user.instituteId,
+        actorId: user.id,
+        targetId: id,
+        kind: "ROUND_PLAYBACK_ACKNOWLEDGED",
+      },
+    });
+    if (played !== config.questions.length) status = "INTERRUPTED";
+  }
   const correctCount = attempt.answers.filter(
     (a) => a.lockedAt && a.isCorrect,
   ).length;
@@ -729,7 +763,9 @@ export type FlashStudentView = {
   answerMode: "EACH" | "END";
   soundEnabled: boolean;
   windows: ReturnType<typeof flashWindows>;
-  question: { position: number; terms: number[]; locked: boolean } | null;
+  question: { position: number; terms: number[]; locked: boolean; playbackToken?: string } | null;
+  playbackAcknowledged?: number;
+  playbackRetryAfterMs?: number;
   answers: {
     position: number;
     studentAnswer: number | null;
@@ -739,22 +775,99 @@ export type FlashStudentView = {
   accuracy: number;
   correctCount: number;
   qualified: boolean;
+  resultDetails?: { attemptNumber: number; completedAt: string | null; minAccuracy: number };
 };
+
+function studentAttemptScope(user: Actor, id: string) {
+  return { id, instituteId: user.instituteId, recipient: { studentId: user.id } };
+}
+
+function playbackEventId(attemptId: string, position: number) {
+  return `flash-playback:${attemptId}:${position}`;
+}
+
+function playbackToken(user: Actor, attemptId: string, position: number) {
+  const secret = process.env.BETTER_AUTH_SECRET ?? process.env.AUTH_SECRET;
+  if (!secret) throw new Error("Flash playback requires the authentication signing secret.");
+  return createHmac("sha256", secret)
+    .update(JSON.stringify(["flash-playback-v1", user.instituteId, user.id, attemptId, position]))
+    .digest("hex");
+}
+
+async function acknowledgeFlashPlayback(
+  tx: Tx, user: Actor, id: string, receipt: FlashPlaybackReceipt,
+  windows: ReturnType<typeof flashWindows>, receivedElapsed: number,
+) {
+  const position = integer(receipt.position, 0, windows.length - 1, "Question");
+  const token = receipt.token;
+  if (typeof token !== "string" || !/^[0-9a-f]{64}$/.test(token)
+    || !timingSafeEqual(Buffer.from(token, "hex"), Buffer.from(playbackToken(user, id, position), "hex"))) {
+    throw new FlashError("Playback confirmation is invalid.");
+  }
+  const { answerStart } = windows[position];
+  if (receivedElapsed < answerStart) return { playbackRetryAfterMs: answerStart - receivedElapsed };
+  if (receivedElapsed >= windows.at(-1)!.end) return {};
+  await tx.flashAnzanEvent.createMany({
+    data: [{
+      id: playbackEventId(id, position), kind: "ROUND_PLAYBACK_ACKNOWLEDGED",
+      instituteId: user.instituteId, actorId: user.id, targetId: id,
+      details: { position, receivedElapsed },
+    }],
+    skipDuplicates: true,
+  });
+  return { playbackAcknowledged: position };
+}
+
+export async function studentFlashSequence(
+  actor: Actor,
+  id: string,
+  requestedPosition: number,
+): Promise<FlashSequenceResponse> {
+  const user = await flashActor(actor, PERMISSIONS.FLASH_SUBMIT);
+  const position = integer(requestedPosition, 1, 49, "Question");
+  const attempt = await prisma.flashAnzanAttempt.findFirst({
+    where: { ...studentAttemptScope(user, id), status: "IN_PROGRESS" },
+    select: {
+      startedAt: true,
+      ruleSnapshot: true,
+      recipient: { select: { assignment: { select: { status: true, snapshot: true } } } },
+    },
+  });
+  if (!attempt || attempt.recipient.assignment.status !== "ACTIVE") {
+    return { status: "unavailable" };
+  }
+  const config = snapshot(attempt.recipient.assignment.snapshot);
+  const windows = attemptWindows(config, attempt.ruleSnapshot);
+  const elapsed = Date.now() - attempt.startedAt.getTime();
+  const current = windows.find((window) => elapsed < window.end);
+  const next = windows[position];
+  if (!current || !next || elapsed >= next.answerStart
+    || (position !== current.position && position !== current.position + 1)) {
+    return { status: "unavailable" };
+  }
+  const releaseAt = flashSequenceReleaseAt(windows, position);
+  if (elapsed < releaseAt) return { status: "early", retryAfterMs: releaseAt - elapsed };
+  return {
+    status: "ready",
+    sequence: {
+      position, terms: config.questions[position].terms,
+      ...(elapsed < next.start + next.numberIntervalMs ? { playbackToken: playbackToken(user, id, position) } : {}),
+    },
+  };
+}
+
 export async function studentFlashState(
   actor: Actor,
   id: string,
   command?: { position: number; answer: number | null } | "interrupt",
+  receipt?: FlashPlaybackReceipt,
 ): Promise<FlashStudentView> {
   const receivedAt = Date.now();
   const user = await flashActor(actor, PERMISSIONS.FLASH_SUBMIT);
   return prisma.$transaction(async (tx) => {
     await lockStudent(tx, user.id);
     let attempt = await tx.flashAnzanAttempt.findFirst({
-      where: {
-        id,
-        instituteId: user.instituteId,
-        recipient: { studentId: user.id },
-      },
+      where: studentAttemptScope(user, id),
       include: {
         answers: { orderBy: { position: "asc" } },
         recipient: { include: { assignment: true } },
@@ -766,13 +879,16 @@ export async function studentFlashState(
         where: { id: attempt.recipient.assignmentId },
       }),
       config = snapshot(a.snapshot),
-      windows = flashWindows(config),
+      windows = attemptWindows(config, attempt.ruleSnapshot),
       now = new Date(),
       elapsed = now.getTime() - attempt.startedAt.getTime();
+    let playback: Pick<FlashStudentView, "playbackAcknowledged" | "playbackRetryAfterMs"> = {};
     if (attempt.status === "IN_PROGRESS") {
       if (command === "interrupt" || a.status !== "ACTIVE")
         await finishAttempt(tx, user, id, "INTERRUPTED");
       else {
+        const receivedElapsed = receivedAt - attempt.startedAt.getTime();
+        if (receipt) playback = await acknowledgeFlashPlayback(tx, user, id, receipt, windows, receivedElapsed);
         if (command) {
           const position = integer(
             command.position,
@@ -784,7 +900,6 @@ export async function studentFlashState(
             integer(command.answer, -49999950, 49999950, "Answer");
           const answer = attempt.answers[position],
             w = windows[position];
-          const receivedElapsed = receivedAt - attempt.startedAt.getTime();
           if (!answer.lockedAt) {
             if (receivedElapsed < w.answerStart)
               throw new FlashError("Wait until the answer phase to submit.");
@@ -827,8 +942,10 @@ export async function studentFlashState(
       });
     }
     const terminal = attempt.status !== "IN_PROGRESS";
-    // Preload exactly one upcoming sequence during countdown/gap. No answer keys.
-    const current = windows.find((w) => elapsed < w.answerEnd);
+    // The page loader and state action share the same release boundary as sequence reads.
+    const current = windows.find((w) =>
+      elapsed < w.answerEnd && elapsed >= flashSequenceReleaseAt(windows, w.position),
+    );
     return {
       id,
       status: attempt.status,
@@ -839,12 +956,14 @@ export async function studentFlashState(
       answerMode: config.answerMode,
       soundEnabled: config.soundEnabled,
       windows,
+      ...playback,
       question:
         !terminal && current
           ? {
               position: current.position,
               terms: config.questions[current.position].terms,
               locked: !!attempt.answers[current.position].lockedAt,
+              ...(elapsed < current.start + current.numberIntervalMs ? { playbackToken: playbackToken(user, id, current.position) } : {}),
             }
           : null,
       answers: attempt.answers.map((answer) => ({
@@ -857,6 +976,13 @@ export async function studentFlashState(
       accuracy: attempt.accuracy,
       correctCount: attempt.correctCount,
       qualified: attempt.qualified,
+      ...(terminal ? {
+        resultDetails: {
+          attemptNumber: attempt.attemptNumber,
+          completedAt: attempt.completedAt?.toISOString() ?? null,
+          minAccuracy: (attempt.ruleSnapshot as unknown as FlashRule).minAccuracy,
+        },
+      } : {}),
     };
   });
 }
@@ -934,9 +1060,13 @@ export async function flashWorkspace(actor: Actor) {
   ]);
   return { user, sets, levels, groups, assignments, promotions };
 }
+type FlashExerciseStatus = Exclude<ReturnType<typeof flashAssignmentWindow>, "open">
+  | NonNullable<ReturnType<typeof flashAttemptRestriction> | ReturnType<typeof flashExerciseRestriction>>
+  | "ready" | "check-attempt" | "start-denied";
+
 export async function studentFlashWorkspace(actor: Actor) {
   const user = await flashActor(actor, PERMISSIONS.FLASH_SUBMIT);
-  const [recipients, progress, history] = await Promise.all([
+  const [recipients, { progress, initialOrNext }, history, canStart] = await Promise.all([
     prisma.flashAnzanAssignmentRecipient.findMany({
       where: { studentId: user.id, instituteId: user.instituteId },
       orderBy: { createdAt: "desc" },
@@ -949,7 +1079,7 @@ export async function studentFlashWorkspace(actor: Actor) {
             opensAt: true,
             dueAt: true,
             attemptLimit: true,
-            level: { select: { name: true } },
+            level: { select: { id: true, name: true, isActive: true } },
           },
         },
         attempts: {
@@ -960,33 +1090,72 @@ export async function studentFlashWorkspace(actor: Actor) {
             accuracy: true,
             qualified: true,
             completedAt: true,
+            startedAt: true,
+            expiresAt: true,
           },
           orderBy: { attemptNumber: "desc" },
         },
       },
     }),
-    prisma.flashAnzanProgress.findUnique({
-      where: { studentId: user.id },
-      include: { level: true },
-    }),
+    readProgressContext(prisma, user),
     prisma.flashAnzanPromotion.findMany({
       where: { studentId: user.id, instituteId: user.instituteId },
       orderBy: { createdAt: "desc" },
     }),
+    can(user, PERMISSIONS.FLASH_START),
   ]);
+  const now = Date.now();
+  const openAttempts = recipients.flatMap((recipient) =>
+    recipient.attempts.filter((attempt) => attempt.status === "IN_PROGRESS"),
+  );
+  const liveAttempt = openAttempts.find((attempt) => attempt.expiresAt.getTime() > now);
+  const attemptToCheck = liveAttempt ?? openAttempts.at(0);
+  const effectiveLevel = initialOrNext ?? progress?.level;
   return {
     user,
-    progress,
+    level: progress?.level ?? initialOrNext,
+    levelPending: initialOrNext && progress ? initialOrNext.name : null,
     history,
-    serverNow: Date.now(),
-    recipients: recipients.map((r) => ({
-      ...r,
-      assignment: {
-        ...r.assignment,
-        snapshot: undefined,
-        name: snapshot(r.assignment.snapshot).name,
-        questionCount: snapshot(r.assignment.snapshot).questions.length,
-      },
-    })),
+    attemptToCheck,
+    recipients: recipients.map(({ id, assignment, attempts }) => {
+      const { snapshot: value, ...metadata } = assignment;
+      const config = snapshot(value);
+      const windows = flashWindows(config, FLASH_MIN_DELIVERY_GAP_MS);
+      const durationMs = windows.at(-1)!.end;
+      const window = flashAssignmentWindow(assignment, now);
+      const ownOpenAttempt = attempts.find((attempt) => attempt.status === "IN_PROGRESS");
+      const capacity = flashAttemptRestriction(!!liveAttempt && !ownOpenAttempt, attempts.length, assignment.attemptLimit);
+      const exerciseRestriction = flashExerciseRestriction({
+        levelId: assignment.level.id,
+        levelActive: assignment.level.isActive,
+        effectiveLevelId: effectiveLevel?.id,
+        dueAt: assignment.dueAt, now, durationMs,
+      });
+      const eligibility: { status: FlashExerciseStatus } = {
+        status: ownOpenAttempt ? "check-attempt"
+          : window !== "open" ? window
+            : !canStart ? "start-denied"
+              : capacity ?? exerciseRestriction ?? "ready",
+      };
+      const intervals = windows.map(({ numberIntervalMs }) => numberIntervalMs);
+      const answers = windows.map(({ answerDurationMs }) => answerDurationMs);
+      const gaps = windows.slice(0, -1).map(({ questionGapMs }) => questionGapMs);
+      const termCounts = config.questions.map(({ terms }) => terms.length);
+      return {
+        id, ...eligibility, attempts,
+        remainingAttempts: Math.max(0, assignment.attemptLimit - attempts.length),
+        assignment: {
+          ...metadata,
+          name: config.name,
+          questionCount: config.questions.length,
+          answerMode: config.answerMode,
+          durationMs,
+          pace: { min: Math.min(...intervals), max: Math.max(...intervals) },
+          answerTime: { min: Math.min(...answers), max: Math.max(...answers) },
+          deliveryGap: gaps.length ? { min: Math.min(...gaps), max: Math.max(...gaps) } : null,
+          terms: { min: Math.min(...termCounts), max: Math.max(...termCounts) },
+        },
+      };
+    }),
   };
 }

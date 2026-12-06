@@ -22,6 +22,7 @@ export type FlashRule = {
 };
 export class FlashError extends Error {}
 export const COUNTDOWN_MS = 3000;
+export const FLASH_MIN_DELIVERY_GAP_MS = 1000;
 
 export function integer(
   value: unknown,
@@ -155,10 +156,13 @@ export function validateFlashRule(v: FlashRule): FlashRule {
     requiresApproval: v.requiresApproval,
   };
 }
-export function flashWindows(set: FlashSetInput) {
+export function flashWindows(set: FlashSetInput, minimumDeliveryGapMs = 0) {
   let cursor = COUNTDOWN_MS;
   return set.questions.map((q, position) => {
     const timing = timingFor(set, q);
+    if (position < set.questions.length - 1) {
+      timing.questionGapMs = Math.max(timing.questionGapMs, minimumDeliveryGapMs);
+    }
     const start = cursor;
     const answerStart = start + q.terms.length * timing.numberIntervalMs;
     const answerEnd = answerStart + timing.answerDurationMs;
@@ -166,6 +170,21 @@ export function flashWindows(set: FlashSetInput) {
     return { position, start, answerStart, answerEnd, end: cursor, ...timing };
   });
 }
+
+type FlashWindow = ReturnType<typeof flashWindows>[number];
+export type FlashSequence = { position: number; terms: number[]; playbackToken?: string };
+export type FlashPlaybackReceipt = { position: number; token: string };
+export type FlashSequenceResponse =
+  | { status: "ready"; sequence: FlashSequence }
+  | { status: "early"; retryAfterMs: number }
+  | { status: "unavailable" };
+
+/** Send later sequences only within the final second of the gap, after the answer deadline. */
+export function flashSequenceReleaseAt(windows: FlashWindow[], position: number) {
+  if (position === 0) return 0;
+  return Math.max(windows[position - 1].answerEnd, windows[position].start - FLASH_MIN_DELIVERY_GAP_MS);
+}
+
 export type FlashPhase =
   | "COUNTDOWN"
   | "SHOW_NUMBER"

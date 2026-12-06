@@ -1,9 +1,11 @@
 import { describe, it, expect } from "vitest";
 import {
+  FLASH_MIN_DELIVERY_GAP_MS,
   calculateFlashAnswer,
   parseFlashSequence,
   validateFlashSet,
   flashFrame,
+  flashSequenceReleaseAt,
   flashWindows,
   meetsFlashProgression,
   qualifiesFlash,
@@ -19,6 +21,19 @@ export const set = {
   soundEnabled: true,
   questions: [{ terms: [4, -2, 7, -1] }, { terms: [5, -3, 7, -2] }],
 };
+it("floors only graded inter-round gaps and bounds release to the final delivery second", () => {
+  const exercise = {
+    ...set,
+    questionGapMs: 0,
+    questions: [set.questions[0], { ...set.questions[1], questionGapMs: 1700 }, { terms: [5, -5] }],
+  };
+  const windows = flashWindows(exercise, FLASH_MIN_DELIVERY_GAP_MS);
+  expect(windows.map((window) => window.questionGapMs)).toEqual([1000, 1700, 0]);
+  expect(flashSequenceReleaseAt(windows, 1)).toBe(windows[0].answerEnd);
+  expect(flashSequenceReleaseAt(windows, 2)).toBe(windows[1].answerEnd + 700);
+  expect(flashWindows(exercise)[0].questionGapMs).toBe(0);
+  expect(flashWindows({ ...exercise, questions: [exercise.questions[0]] }, FLASH_MIN_DELIVERY_GAP_MS)[0].questionGapMs).toBe(0);
+});
 const rule = {
   minAccuracy: 80,
   requiredPasses: 2,

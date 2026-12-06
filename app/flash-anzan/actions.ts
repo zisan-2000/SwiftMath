@@ -2,7 +2,7 @@
 
 import { requireUser } from "@/lib/session";
 import { revalidatePath } from "next/cache";
-import { FlashError, type FlashRule } from "@/lib/flash-anzan";
+import { FlashError, type FlashPlaybackReceipt, type FlashRule, type FlashSequenceResponse } from "@/lib/flash-anzan";
 import {
   assignFlashSet,
   approveFlashPromotion,
@@ -10,6 +10,7 @@ import {
   saveFlashSet,
   setFlashAssignmentStatus,
   startFlashAttempt,
+  studentFlashSequence,
   studentFlashState,
   type FlashAssignmentInput,
 } from "@/server/flash-anzan";
@@ -64,16 +65,32 @@ export async function promotionAction(id: string) {
 export async function startFlashAction(recipientId: string) {
   return perform((user) => startFlashAttempt(user, recipientId));
 }
+
+export async function flashSequenceAction(id: string, position: number): Promise<FlashSequenceResponse> {
+  const user = await requireUser();
+  try {
+    return await studentFlashSequence(user, id, position);
+  } catch (error) {
+    if (!(error instanceof FlashError)) {
+      console.error("[flash-anzan] sequence_failed", {
+        type: error instanceof Error ? error.name : "unknown",
+      });
+    }
+    return { status: "unavailable" };
+  }
+}
+
 export async function flashStateAction(
   id: string,
   command?: { position: number; answer: number | null } | "interrupt",
+  receipt?: FlashPlaybackReceipt,
 ) {
   // Playback refresh is uncached but must not invalidate the whole page every tick.
   const user = await requireUser();
   try {
     return {
       ok: true as const,
-      value: await studentFlashState(user, id, command),
+      value: await studentFlashState(user, id, command, receipt),
     };
   } catch (error) {
     if (error instanceof FlashError)

@@ -233,7 +233,7 @@ try {
     const line = body
       .split("\n")
       .map((s) => s.replace(/^[0-9a-f]+:/, ""))
-      .find((s) => s.startsWith('{"ok":'));
+      .find((s) => name === "flashSequenceAction" ? s.startsWith('{"status":') : s.startsWith('{"ok":'));
     if (!line)
       throw Error(`Action ${name} returned ${r.status} without a result`);
     return JSON.parse(line);
@@ -272,7 +272,7 @@ try {
     name: "Daily Flash Practice",
     numberIntervalMs: 1600,
     answerDurationMs: 2000,
-    questionGapMs: 5000,
+    questionGapMs: 0,
     answerMode: "END",
     soundEnabled: true,
     questions: [{ terms: [4, -2, 7, -1] }, { terms: [5, -3, 7, -2] }],
@@ -324,6 +324,7 @@ try {
     "Student sees assigned set",
     studentPage.text.includes("Daily Flash Practice"),
   );
+  check("Preparation advertises the effective delivery gap", studentPage.text.includes("1s between questions"));
   check(
     "Student workspace does not contain answer keys",
     !studentPage.text.includes('"correctAnswer"'),
@@ -347,18 +348,56 @@ try {
       "Duplicate Start reuses attempt without replay permit",
       fresh.ok && fresh.value.id === id && fresh.value.fresh === false,
     );
+    if (attemptNumber === 1) {
+      const [first, second] = state.value.windows;
+      check("Graded timing adds a gap only between rounds", second.start === first.answerEnd + 1000 && second.end === second.answerEnd);
+      const persisted = (await db.query(
+        'SELECT "ruleSnapshot"->>\'minimumDeliveryGapMs\' AS gap, extract(epoch from "expiresAt" - "startedAt")::float8 * 1000 AS duration FROM flash_anzan_attempt WHERE id=$1',
+        [id],
+      )).rows[0];
+      check("Effective minimum gap and deadline are persisted", persisted.gap === "1000" && persisted.duration === second.end);
+      const early = await action("student", student, "flashSequenceAction", [id, 1]);
+      check("Upcoming Flash sequence is private before its release", early.status === "early" && !("sequence" in early));
+    }
     for (const window of state.value.windows) {
+      const displayAt = state.value.startedAt + window.start;
+      if (displayAt > Date.now()) await wait(displayAt - Date.now());
+      const prompt = window.position === 0 ? state : await action("student", student, "flashStateAction", [id]);
+      const token = prompt.value?.question?.playbackToken;
+      check(
+        `Attempt ${attemptNumber} question ${window.position + 1} has a playback token`,
+        prompt.value?.question?.position === window.position && /^[0-9a-f]{64}$/.test(token ?? ""),
+      );
       const delay =
         state.value.startedAt + window.answerStart + 150 - Date.now();
       if (delay > 0) await wait(delay);
       const answer = await action("student", student, "flashStateAction", [
         id,
         { position: window.position, answer: [8, 7][window.position] },
+        { position: window.position, token },
       ]);
       check(
         `Attempt ${attemptNumber} question ${window.position + 1} locks`,
-        answer.ok,
+        answer.ok && answer.value.playbackAcknowledged === window.position,
       );
+      if (attemptNumber === 1 && window.position === 0) {
+        const afterLock = await action("student", student, "flashSequenceAction", [id, 1]);
+        check("Early answer lock does not release the next sequence", afterLock.status === "early" && answer.value?.question?.position === 0);
+        const release = state.value.startedAt + window.answerEnd + 80;
+        if (release > Date.now()) await wait(release - Date.now());
+        const ready = await action("student", student, "flashSequenceAction", [id, 1]);
+        check(
+          "Upcoming Flash sequence returns only the authorized terms",
+          ready.status === "ready" && ready.sequence.position === 1 &&
+            JSON.stringify(ready.sequence.terms) === JSON.stringify(config.questions[1].terms) &&
+            !("correctAnswer" in ready.sequence),
+        );
+        const duringDelivery = await action("student", student, "flashStateAction", [id]);
+        check("State and direct read agree after answer close", duringDelivery.value?.question?.position === 1 &&
+          JSON.stringify(duringDelivery.value.question.terms) === JSON.stringify(ready.sequence?.terms));
+        const rejected = await action("student", foreign, "flashSequenceAction", [id, 1]);
+        check("Foreign user cannot preload Flash sequence", rejected.status === "unavailable" && !("sequence" in rejected));
+      }
     }
     const delay =
       state.value.startedAt + state.value.windows.at(-1).end + 150 - Date.now();
@@ -372,6 +411,10 @@ try {
         result.value.answers[0].correctAnswer === 8 &&
         result.value.answers[1].correctAnswer === 7,
     );
+    if (attemptNumber === 1) {
+      const finished = await action("student", student, "flashSequenceAction", [id, 1]);
+      check("Terminal attempt cannot reopen a playback sequence", finished.status === "unavailable");
+    }
     check(
       "Student result page loads",
       (await page(`/student/flash-anzan/${id}`, student)).text.includes(

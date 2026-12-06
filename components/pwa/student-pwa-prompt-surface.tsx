@@ -5,6 +5,6 @@ import { usePathname } from "next/navigation";
 
 export function StudentPwaPromptSurface({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  if (/^\/student\/practice\/[^/]+\/?$/.test(pathname ?? "")) return null;
+  if (/^\/student\/(?:practice|flash-anzan)\/[^/]+\/?$/.test(pathname ?? "")) return null;
   return children;
 }

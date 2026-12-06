@@ -4,15 +4,17 @@ import { createRoot, type Root } from "react-dom/client";
 import { beforeEach, afterEach, describe, it, expect, vi } from "vitest";
 import { FlashPresentation } from "./flash-presentation";
 import { FlashStudentPlayer, StartFlashButton } from "./flash-student-player";
-import { flashWindows, type FlashSetInput } from "@/lib/flash-anzan";
+import { FLASH_MIN_DELIVERY_GAP_MS, flashWindows, type FlashSetInput } from "@/lib/flash-anzan";
 import type { FlashStudentView } from "@/server/flash-anzan";
 
 const actions = vi.hoisted(() => ({
   state: vi.fn(),
+  sequence: vi.fn(),
   start: vi.fn(),
   push: vi.fn(),
 }));
 vi.mock("@/app/flash-anzan/actions", () => ({
+  flashSequenceAction: actions.sequence,
   flashStateAction: actions.state,
   startFlashAction: actions.start,
 }));
@@ -86,6 +88,7 @@ describe("Flash playback and student interruption UI", () => {
         ...(command === "interrupt" ? { status: "INTERRUPTED" } : {}),
       },
     }));
+    actions.sequence.mockResolvedValue({ status: "unavailable" });
   });
   afterEach(async () => {
     await act(async () => root.unmount());
@@ -403,6 +406,39 @@ describe("Flash playback and student interruption UI", () => {
     );
     await tick(8000);
     expect(actions.state).toHaveBeenCalledWith("attempt", "interrupt");
+  });
+  it.each([true, false])("uses only the matching sequence after the graded delivery gap (available: %s)", async (available) => {
+    const windows = flashWindows({
+      ...config, numberIntervalMs: 500, answerDurationMs: 2000, questionGapMs: 0,
+      questions: [{ terms: [7, -3] }, { terms: [-2, -3] }],
+    }, FLASH_MIN_DELIVERY_GAP_MS);
+    const starting = {
+      ...initial(), windows,
+      question: { position: 0, terms: [7, -3], locked: false },
+    };
+    actions.state.mockImplementation(async (_id: string, command: unknown) => ({
+      ok: true,
+      value: { ...starting, serverNow: now, ...(command === "interrupt" ? { status: "INTERRUPTED" } : {}) },
+    }));
+    if (available) actions.sequence.mockResolvedValue({ status: "ready", sequence: { position: 1, terms: [-2, -3] } });
+    sessionStorage.setItem("flash-start:attempt", "1");
+    await act(async () => root.render(createElement(FlashStudentPlayer, { initial: starting })));
+
+    for (const time of [3000, 3500, 4000, 5000, 5999]) await tick(time);
+    expect(actions.sequence).not.toHaveBeenCalled();
+    await tick(6025);
+    expect(actions.sequence).toHaveBeenCalledExactlyOnceWith("attempt", 1);
+    expect(container.querySelector(".flash-number")?.textContent).toBe("Next question");
+    await tick(7000);
+    if (available) {
+      expect(container.querySelector(".flash-number")?.textContent).toBe("-2");
+      expect(container.querySelector("input")).toBeNull();
+      expect(actions.state).not.toHaveBeenCalledWith("attempt", "interrupt");
+    } else {
+      expect(actions.state).toHaveBeenCalledWith("attempt", "interrupt");
+      expect(container.textContent).toContain("Attempt interrupted");
+      expect(container.querySelector("input")).toBeNull();
+    }
   });
   it("Start double-click sends one request and stores a one-use playback permit", async () => {
     let resolve!: (value: unknown) => void;

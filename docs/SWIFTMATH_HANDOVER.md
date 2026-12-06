@@ -4,7 +4,8 @@
 
 - Repository branch `main`। Phase 04 closeout শুরুর HEAD `c984115c38d5556fb75da4c6f4085722b48a4c5d`।
 - Phase 03-এর visual approval-এর প্রশ্নে stakeholder-এর উত্তর ছিল “hm start phase 4”। সেই অনুমোদনে Practice & Exam Player-এর কাজ শুরু হয়েছিল।
-- Phase 04 implementation report review হয়েছে। Phase 04-এর stakeholder visual approval আলাদা করে বাকি। Phase 05-এর approval gate এখানে।
+- Phase 04 implementation report reviewed এবং stakeholder-এর explicit visual approval রেকর্ড হয়েছে। ৬ ডিসেম্বর ২০২৬-এ Phase 05 production authorization-এ বলেছেন “I have visually reviewed and approved Phase 04.”
+- ৬ ডিসেম্বর ২০২৬-এ stakeholder Phase 05 ও 05.1–05.3-এর technical closeout পর্যালোচনা করে বলেছেন, “Phase 05-এর visual design অনুমোদন করছি।” Phase 06-এর Master Prompt অপেক্ষমাণ।
 - Assessment engine-এর grading, deadlines, grading transaction, saved receipt ও native Results navigation স্বাভাবিক regression path-এ ব্যবহৃত হয়।
 
 ## Phase 04 closeout
@@ -22,3 +23,14 @@
 - [Phase 01.1 Results navigation fix](STUDENT_V4_PHASE_01_1_EXAM_RESULT_FIX_BN.md)
 - [Phase 03 Practice Center](STUDENT_V4_PHASE_03_PRACTICE_CENTER_REPORT_BN.md)
 - [Phase 04 preflight gallery](../.data/student-v4-phase4/index.html) · [Phase 04 implementation gallery](../.data/student-v4-phase4/review.html)
+- [Phase 10 final release checklist](STUDENT_V4_PHASE_10_FINAL_RELEASE_CHECKLIST_BN.md)
+
+## Phase 05 Flash Anzan
+
+- Baseline audit ও তিনটি isolated Flash Anzan composition study প্রস্তুত। বর্তমান app-এর signed playback থেকে saved result ও refresh interruption synthetic local browser-এ যাচাই হয়েছে। Focused Flash ৬৮/৬৮, isolated PostgreSQL ৩৯/৩৯ ও Flash HTTP ৪৯/৪৯ পাস। [Phase 05 preflight report](STUDENT_V4_PHASE_05_FLASH_ANZAN_REPORT_BN.md) · [Gallery](../.data/student-v4-phase5/index.html)
+- Phase 04-এর implementation ও closeout `main`-এর `cae76e1cdb39203a393dbfbf554656a0ab954d78`-এ committed। Commit-এর ২২টি file Phase 04 Player, Results, PWA wrapper, development studies, tests ও documentation-এর অন্তর্ভুক্ত। Stakeholder Phase 05 preflight baseline গ্রহণ করে production UI implementation অনুমোদন করেছেন।
+- Updated Training Center, preparation, immersive Player ও Results Studio স্থানীয় review-এর জন্য প্রস্তুত। Final Vitest ৬০১ pass, PostgreSQL ৪২/৪২, Flash HTTP ৪৯/৪৯ ও previous-phase browser ১২/১২। [Phase 05 implementation report](STUDENT_V4_PHASE_05_FLASH_ANZAN_REPORT_BN.md) · [Review gallery](../.data/student-v4-phase5/review.html)
+- Phase 05.1-এ অনুমোদিত bounded next-round sequence read দিয়ে `END` ০ ms gap-এর playback blocker ঠিক হয়েছে। Sequence সময়মতো না এলে existing interruption policy চলে। Official duration ও answer grading একই আছে। Vitest ৬০৩ pass, PostgreSQL ৪৩/৪৩, Flash HTTP ৫৩/৫৩; prior browser ১২/১২ এবং privacy/PWA closeout ৭/৭। [Phase 05.1 closeout](STUDENT_V4_PHASE_05_1_FLASH_PLAYBACK_FIX_BN.md) · [Corrected second round](../.data/student-v4-phase5/closeout/after-zero-gap-round-two.png)
+- Phase 05.2-এ অসম্পূর্ণ playback-এর expiry ও result finalization এখন `INTERRUPTED` হয় এবং Flash progression বন্ধ থাকে। সব round-এর playback acknowledgement থাকলে valid blank answer আগের নিয়মে গণনা হয়। বিদ্যমান Flash event table ব্যবহার হয়েছে। [Phase 05.2 implementation ও evidence](STUDENT_V4_PHASE_05_2_FLASH_FINAL_FIX_BN.md)
+- Phase 05.3-এ stakeholder অনুমোদিত minimum ১,০০০ ms delivery gap নতুন graded multi-round attempt-এ কার্যকর। Dedicated sequence action, state ও HTML/RSC response আগের answer window বন্ধ হওয়ার পরে sequence দেয়। Historical results ও stored attempt timing বজায় আছে। [Phase 05.3 closeout](STUDENT_V4_PHASE_05_3_FLASH_SEQUENCE_FAIRNESS_BN.md)
+- Single-round blank-answer incident, physical-device QA, Linux runtime, configured test skips ও safe rollout Phase 10-এর জন্য নথিভুক্ত। বিদ্যমান evidence-এ server কোনো non-blank answer গ্রহণ করে পরে হারিয়েছে এমন প্রমাণ পাওয়া যায়নি। [Phase 10 checklist ও evidence](STUDENT_V4_PHASE_10_FINAL_RELEASE_CHECKLIST_BN.md)
