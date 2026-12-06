@@ -1,13 +1,14 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { upload } from "@vercel/blob/client";
-import { LoaderCircle, UploadCloud } from "lucide-react";
+import { Camera, LoaderCircle, UploadCloud, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   HomeworkUploadError,
+  MAX_HOMEWORK_PHOTO_BYTES,
   type HomeworkUploadTicket,
 } from "@/lib/homework-upload";
 import {
@@ -15,6 +16,15 @@ import {
   prepareHomeworkPhoto,
   uploadLocalPhoto,
 } from "@/lib/homework-upload-client";
+
+const photoTypes = "image/jpeg,image/png,image/webp,image/heic,image/heif";
+const noSubscription = () => () => {};
+const noCamera = () => false;
+
+function supportsCameraCapture() {
+  return /Android|iPhone|iPad|iPod/.test(navigator.userAgent) &&
+    "capture" in document.createElement("input");
+}
 
 export function HomeworkPhotoUpload({
   kind,
@@ -28,7 +38,7 @@ export function HomeworkPhotoUpload({
   studentId: string;
 }) {
   const router = useRouter();
-  const [file, setFile] = useState<File | null>(null),
+  const [selection, setSelection] = useState<{ file: File; url: string } | null>(null),
     [page, setPage] = useState(""),
     [reduce, setReduce] = useState(false),
     [ticket, setTicket] = useState<HomeworkUploadTicket | null>(null);
@@ -39,12 +49,35 @@ export function HomeworkPhotoUpload({
     [authError, setAuthError] = useState(false),
     [done, setDone] = useState(false),
     [note, setNote] = useState("");
+  const [previewFailed, setPreviewFailed] = useState(false);
+  const capture = useSyncExternalStore(noSubscription, supportsCameraCapture, noCamera);
   const abort = useRef<AbortController | null>(null),
-    fileInput = useRef<HTMLInputElement | null>(null),
+    cameraInput = useRef<HTMLInputElement | null>(null),
     active = useRef(false),
     requestId = useRef("");
   const recoveryKey = `homework-upload:v1:${studentId}:${kind}:${expectationId ?? submissionId}`;
   const inputId = `photo-${kind}-${expectationId ?? submissionId}`;
+  const previewUrl = selection?.url;
+  useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
+
+  function selectPhoto(event: React.ChangeEvent<HTMLInputElement>) {
+    const photo = event.currentTarget.files?.[0];
+    event.currentTarget.value = "";
+    if (!photo) return;
+    setPreviewFailed(false);
+    setSelection({
+      file: photo,
+      url: typeof URL.createObjectURL === "function" &&
+        photo.size <= MAX_HOMEWORK_PHOTO_BYTES &&
+        /^image\/(jpeg|png|webp|hei[cf])$/.test(photo.type)
+        ? URL.createObjectURL(photo)
+        : "",
+    });
+  }
   function remember(value: HomeworkUploadTicket) {
     try {
       sessionStorage.setItem(
@@ -99,8 +132,7 @@ export function HomeworkPhotoUpload({
     forget();
     setTicket(null);
     requestId.current = "";
-    setFile(null);
-    if (fileInput.current) fileInput.current.value = "";
+    setSelection(null);
     setError("");
     setNote("");
   }
@@ -115,6 +147,7 @@ export function HomeworkPhotoUpload({
     const controller = new AbortController();
     abort.current = controller;
     let current = ticket;
+    const file = selection?.file;
     try {
       let prepared: Awaited<ReturnType<typeof prepareHomeworkPhoto>> | null =
         null;
@@ -256,7 +289,7 @@ export function HomeworkPhotoUpload({
   return (
     <form
       onSubmit={submit}
-      className="grid min-w-0 gap-3 rounded-lg border p-4"
+      className="hw-photo-form"
       aria-busy={busy}
     >
       {kind === "FIRST" && (
@@ -280,24 +313,44 @@ export function HomeworkPhotoUpload({
       )}
       {!done && (
         <>
-          <div className="space-y-2">
-            <Label htmlFor={inputId}>
-              {kind === "FIRST" ? "First photo (starts timer)" : "Final photo"}
-            </Label>
-            <Input
-              ref={fileInput}
-              id={inputId}
-              type="file"
-              accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
-              capture="environment"
-              onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-              disabled={busy}
-            />
-            <p className="text-xs text-muted-foreground">
-              JPG, PNG, WebP or HEIC/HEIF · up to 8 MiB. Keep all handwritten
-              text readable.
-            </p>
+          <div className="hw-photo-pickers">
+            <div className="space-y-2">
+              <Label htmlFor={inputId}>{selection ? "Replace photo" : "Choose a photo from your device"}</Label>
+              <Input
+                id={inputId}
+                type="file"
+                accept={photoTypes}
+                aria-describedby={`${inputId}-formats`}
+                onChange={selectPhoto}
+                disabled={busy}
+              />
+            </div>
+            {capture && (
+              <>
+                <input ref={cameraInput} type="file" accept={photoTypes} capture="environment" hidden onChange={selectPhoto} disabled={busy} />
+                <Button type="button" variant="outline" onClick={() => cameraInput.current?.click()} disabled={busy}>
+                  <Camera aria-hidden="true" /> Use camera
+                </Button>
+              </>
+            )}
           </div>
+          <p className="hw-help" id={`${inputId}-formats`}>
+            JPG, PNG, WebP or HEIC/HEIF · up to 8 MiB. Keep all handwriting readable.
+          </p>
+          {selection && (
+            <figure className="hw-photo-preview">
+              {previewUrl && !previewFailed ? (
+                // eslint-disable-next-line @next/next/no-img-element -- The local Blob URL never leaves the browser.
+                <img src={previewUrl} alt={kind === "FIRST" ? "Selected first photo" : "Selected final photo"} onError={() => setPreviewFailed(true)} />
+              ) : <p className="hw-help">Preview unavailable for this file. Check the original photo before uploading.</p>}
+              <figcaption>
+                <span>{selection.file.name} · {(selection.file.size / 1048576).toFixed(2)} MiB</span>
+                {!ticket && <Button type="button" variant="ghost" disabled={busy} onClick={() => setSelection(null)}>
+                  <X aria-hidden="true" /> Remove photo
+                </Button>}
+              </figcaption>
+            </figure>
+          )}
           <label className="flex items-start gap-2 text-sm">
             <input
               type="checkbox"
@@ -307,8 +360,8 @@ export function HomeworkPhotoUpload({
             />
             Reduce photo size (optional). Keep off to preserve the original.
           </label>
-          <div className="flex flex-wrap gap-2">
-            <Button type="submit" disabled={busy}>
+          <div className="hw-photo-actions">
+            <Button type="submit" className="hw-primary-action" disabled={busy}>
               {busy ? (
                 <LoaderCircle className="animate-spin" aria-hidden="true" />
               ) : (
@@ -340,20 +393,17 @@ export function HomeworkPhotoUpload({
           </div>
         </>
       )}
-      <div aria-live="polite" aria-atomic="true">
+      <div>
         {busy && (
-          <div className="space-y-2 text-sm" role="status">
-            <p>
+          <div className="hw-transfer">
+            <p role="status">
               {stage}
-              {stage === "Uploading photo…" ? ` ${progress}%` : ""}
             </p>
             {stage === "Uploading photo…" && (
-              <progress
-                className="h-2 w-full"
-                value={progress}
-                max={100}
-                aria-label="Photo upload progress"
-              />
+              <>
+                <span aria-hidden="true">{progress}%</span>
+                <progress value={progress} max={100} aria-label="Photo upload progress" />
+              </>
             )}
             <p className="text-xs text-muted-foreground">
               Keep this page open. Upload is complete only after “saved” is

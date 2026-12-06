@@ -447,7 +447,7 @@ export async function getStudentHomework(studentId: string, instituteId: string)
       } },
       submissions: { orderBy: { attemptNumber: "desc" }, select: {
         id: true, attemptNumber: true, pageNumber: true, status: true, startedAt: true,
-        submittedAt: true, score: true, teacherComment: true, isLate: true, isOverTimeLimit: true,
+        submittedAt: true, reviewedAt: true, score: true, teacherComment: true, isLate: true, isOverTimeLimit: true,
       } },
     },
   });

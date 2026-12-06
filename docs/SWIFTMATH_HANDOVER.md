@@ -5,7 +5,7 @@
 - Repository branch `main`। Phase 04 closeout শুরুর HEAD `c984115c38d5556fb75da4c6f4085722b48a4c5d`।
 - Phase 03-এর visual approval-এর প্রশ্নে stakeholder-এর উত্তর ছিল “hm start phase 4”। সেই অনুমোদনে Practice & Exam Player-এর কাজ শুরু হয়েছিল।
 - Phase 04 implementation report reviewed এবং stakeholder-এর explicit visual approval রেকর্ড হয়েছে। ৬ ডিসেম্বর ২০২৬-এ Phase 05 production authorization-এ বলেছেন “I have visually reviewed and approved Phase 04.”
-- ৬ ডিসেম্বর ২০২৬-এ stakeholder Phase 05 ও 05.1–05.3-এর technical closeout পর্যালোচনা করে বলেছেন, “Phase 05-এর visual design অনুমোদন করছি।” Phase 06-এর Master Prompt অপেক্ষমাণ।
+- ৬ ডিসেম্বর ২০২৬-এ stakeholder Phase 05 ও 05.1–05.3-এর technical closeout পর্যালোচনা করে বলেছেন, “Phase 05-এর visual design অনুমোদন করছি।” Phase 06 Homework Workspace visual review-এর জন্য প্রস্তুত। [Phase 06 report](STUDENT_V4_PHASE_06_HOMEWORK_REPORT_BN.md)
 - Assessment engine-এর grading, deadlines, grading transaction, saved receipt ও native Results navigation স্বাভাবিক regression path-এ ব্যবহৃত হয়।
 
 ## Phase 04 closeout
@@ -24,6 +24,7 @@
 - [Phase 03 Practice Center](STUDENT_V4_PHASE_03_PRACTICE_CENTER_REPORT_BN.md)
 - [Phase 04 preflight gallery](../.data/student-v4-phase4/index.html) · [Phase 04 implementation gallery](../.data/student-v4-phase4/review.html)
 - [Phase 10 final release checklist](STUDENT_V4_PHASE_10_FINAL_RELEASE_CHECKLIST_BN.md)
+- [Phase 06 Homework report](STUDENT_V4_PHASE_06_HOMEWORK_REPORT_BN.md) · [Homework review gallery](../.data/student-v4-phase6/index.html)
 
 ## Phase 05 Flash Anzan
 
@@ -34,3 +35,8 @@
 - Phase 05.2-এ অসম্পূর্ণ playback-এর expiry ও result finalization এখন `INTERRUPTED` হয় এবং Flash progression বন্ধ থাকে। সব round-এর playback acknowledgement থাকলে valid blank answer আগের নিয়মে গণনা হয়। বিদ্যমান Flash event table ব্যবহার হয়েছে। [Phase 05.2 implementation ও evidence](STUDENT_V4_PHASE_05_2_FLASH_FINAL_FIX_BN.md)
 - Phase 05.3-এ stakeholder অনুমোদিত minimum ১,০০০ ms delivery gap নতুন graded multi-round attempt-এ কার্যকর। Dedicated sequence action, state ও HTML/RSC response আগের answer window বন্ধ হওয়ার পরে sequence দেয়। Historical results ও stored attempt timing বজায় আছে। [Phase 05.3 closeout](STUDENT_V4_PHASE_05_3_FLASH_SEQUENCE_FAIRNESS_BN.md)
 - Single-round blank-answer incident, physical-device QA, Linux runtime, configured test skips ও safe rollout Phase 10-এর জন্য নথিভুক্ত। বিদ্যমান evidence-এ server কোনো non-blank answer গ্রহণ করে পরে হারিয়েছে এমন প্রমাণ পাওয়া যায়নি। [Phase 10 checklist ও evidence](STUDENT_V4_PHASE_10_FINAL_RELEASE_CHECKLIST_BN.md)
+
+## Phase 06 Homework
+
+- `/student/homework`-এ due-first assignment, First/Final upload steps, local photo preview, agenda এবং compact history যোগ হয়েছে। Existing upload ticket, idempotent server confirmation, timing, late submission এবং private photo authorization কার্যকর আছে।
+- Isolated Homework PostgreSQL ৩১/৩১, Windows production mock storage ৫৬/৫৬ ও previous assessment browser ১২/১২। Browser-এ late finalization, lost response recovery, permission denial ও offline private photo isolation যাচাই হয়েছে। Stakeholder visual approval বাকি। [Approval review](STUDENT_V4_PHASE_06_HOMEWORK_REPORT_BN.md#local-preview-ও-visual-review)

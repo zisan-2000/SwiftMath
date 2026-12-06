@@ -129,6 +129,20 @@ describe("homework uploader mobile recovery UI", () => {
     expect(mocks.refresh).toHaveBeenCalledOnce();
     expect(sessionStorage.getItem(key)).toBeNull();
   });
+  it("can preview and remove an unsent photo without starting the assignment", async () => {
+    await mount();
+    await file();
+    expect(host.querySelector("figcaption")?.textContent).toContain("photo.jpg");
+    expect(mocks.request).not.toHaveBeenCalled();
+    expect(mocks.prepare).not.toHaveBeenCalled();
+    const remove = [...host.querySelectorAll("button")].find(
+      (button) => button.textContent?.includes("Remove photo"),
+    );
+    expect(remove).toBeDefined();
+    await act(async () => remove?.click());
+    expect(host.querySelector("figure")).toBeNull();
+    expect(mocks.refresh).not.toHaveBeenCalled();
+  });
   it("recovers a lost upload acknowledgement without transferring the photo twice", async () => {
     mocks.request
       .mockResolvedValueOnce(ticket)
