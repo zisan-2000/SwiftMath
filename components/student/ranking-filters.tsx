@@ -1,11 +1,9 @@
 import Link from "next/link";
+import Form from "next/form";
 
 import type { LeaderboardPeriod } from "@/lib/ranking";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-
-const SELECT_CLASS =
-  "flex h-9 w-full min-w-[10rem] rounded-md border border-input bg-background px-3 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:border-ring";
 
 export interface RankingFilterValues {
   period: LeaderboardPeriod;
@@ -26,17 +24,18 @@ export function RankingFilters({
   groupName,
 }: RankingFiltersProps) {
   return (
-    <form
-      method="get"
-      className="mb-6 flex flex-col gap-4 rounded-lg border border-border bg-card p-4 sm:flex-row sm:flex-wrap sm:items-end"
+    <Form
+      action="/student/ranking"
+      prefetch={false}
+      className="ranking-filters"
+      aria-label="Filter institute standings"
     >
-      <div className="flex min-w-[10rem] flex-1 flex-col gap-1.5">
+      <div>
         <Label htmlFor="ranking-period">Time period</Label>
         <select
           id="ranking-period"
           name="period"
           defaultValue={values.period}
-          className={SELECT_CLASS}
         >
           <option value="all">All time</option>
           <option value="week">Last 7 days</option>
@@ -44,13 +43,12 @@ export function RankingFilters({
         </select>
       </div>
 
-      <div className="flex min-w-[10rem] flex-1 flex-col gap-1.5">
+      <div>
         <Label htmlFor="ranking-scope">Students</Label>
         <select
           id="ranking-scope"
           name="scope"
           defaultValue={values.scope}
-          className={SELECT_CLASS}
           disabled={!groupName}
         >
           <option value="all">Whole institute</option>
@@ -60,13 +58,12 @@ export function RankingFilters({
         </select>
       </div>
 
-      <div className="flex min-w-[10rem] flex-1 flex-col gap-1.5">
-        <Label htmlFor="ranking-level">Level stats</Label>
+      <div>
+        <Label htmlFor="ranking-level">Practice level</Label>
         <select
           id="ranking-level"
           name="level"
           defaultValue={values.levelId}
-          className={SELECT_CLASS}
         >
           <option value="all">All levels</option>
           {levels.map((level) => (
@@ -77,18 +74,18 @@ export function RankingFilters({
         </select>
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" size="sm">
-          Apply
+      <div className="ranking-filter-actions">
+        <Button type="submit" className="ranking-apply">
+          Apply filters
         </Button>
         {(values.period !== "all" ||
           values.scope !== "all" ||
           values.levelId !== "all") && (
           <Button type="button" size="sm" variant="outline" asChild>
-            <Link href="/student/ranking">Reset</Link>
+            <Link href="/student/ranking" prefetch={false}>Reset</Link>
           </Button>
         )}
       </div>
-    </form>
+    </Form>
   );
 }

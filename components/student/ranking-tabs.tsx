@@ -8,7 +8,7 @@ import {
   GLOBAL_ELITE_RANKING_LABEL,
   INSTITUTE_RANKING_LABEL,
 } from "@/lib/ranking";
-import { cn } from "@/lib/utils";
+import { Globe2, Landmark } from "lucide-react";
 
 interface RankingTabsProps {
   active: "institute" | "global";
@@ -20,34 +20,29 @@ export function RankingTabs({ active }: RankingTabsProps) {
     {
       id: "institute" as const,
       label: INSTITUTE_RANKING_LABEL,
+      icon: Landmark,
       href: "/student/ranking",
     },
     {
       id: "global" as const,
       label: GLOBAL_ELITE_RANKING_LABEL,
+      icon: Globe2,
       href: globalRankingHref(DEFAULT_GLOBAL_RANKING_STEP),
     },
   ];
 
   return (
-    <div className="mb-6 space-y-2">
-      <nav className="sv-ranking-nav" aria-label="Ranking scope">
-        {tabs.map((tab) => (
+      <nav className="ranking-scope-nav" aria-label="Ranking scope">
+        {tabs.map(({ icon: Icon, ...tab }) => (
           <Link
             key={tab.id}
             href={tab.href}
-            className={cn(
-              "flex flex-1 flex-col rounded-md px-4 py-2 text-center transition-colors",
-              active === tab.id
-                ? "bg-background text-foreground shadow-sm"
-                : "text-muted-foreground hover:text-foreground",
-            )}
+            prefetch={false}
             aria-current={active === tab.id ? "page" : undefined}
           >
-            <span className="text-sm font-medium">{tab.label}</span>
+            <Icon size={17} aria-hidden="true" /> {tab.label}
           </Link>
         ))}
       </nav>
-    </div>
   );
 }

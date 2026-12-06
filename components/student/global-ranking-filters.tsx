@@ -1,4 +1,6 @@
 import Link from "next/link";
+import Form from "next/form";
+import { DEFAULT_STARTER_LEVELS } from "@/lib/default-levels";
 
 import {
   DEFAULT_GLOBAL_RANKING_STEP,
@@ -7,9 +9,6 @@ import {
 import type { LeaderboardPeriod } from "@/lib/ranking";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-
-const SELECT_CLASS =
-  "flex h-9 w-full min-w-[10rem] rounded-md border border-input bg-background px-3 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:border-ring";
 
 export interface GlobalRankingFilterValues {
   period: LeaderboardPeriod;
@@ -20,22 +19,30 @@ interface GlobalRankingFiltersProps {
   values: GlobalRankingFilterValues;
 }
 
-/** GET form for global ranking time period (level step uses tabs above). */
+/** The applied step and time period are shareable URL filters. */
 export function GlobalRankingFilters({ values }: GlobalRankingFiltersProps) {
   return (
-    <form
-      method="get"
-      className="mb-4 flex flex-col gap-4 rounded-lg border border-border bg-card p-4 sm:flex-row sm:flex-wrap sm:items-end"
+    <Form
+      action="/student/ranking/global"
+      prefetch={false}
+      className="ranking-filters"
+      aria-label="Filter global standings"
     >
-      <input type="hidden" name="step" value={String(values.levelStep)} />
+      <div>
+        <Label htmlFor="global-ranking-step">Curriculum step</Label>
+        <select id="global-ranking-step" name="step" defaultValue={String(values.levelStep)}>
+          {DEFAULT_STARTER_LEVELS.map((level) => (
+            <option key={level.orderIndex} value={level.orderIndex}>{level.name}</option>
+          ))}
+        </select>
+      </div>
 
-      <div className="flex min-w-[10rem] flex-1 flex-col gap-1.5">
+      <div>
         <Label htmlFor="global-ranking-period">Time period</Label>
         <select
           id="global-ranking-period"
           name="period"
           defaultValue={values.period}
-          className={SELECT_CLASS}
         >
           <option value="all">All time</option>
           <option value="week">Last 7 days</option>
@@ -43,13 +50,14 @@ export function GlobalRankingFilters({ values }: GlobalRankingFiltersProps) {
         </select>
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" size="sm">
-          Apply
+      <div className="ranking-filter-actions">
+        <Button type="submit" className="ranking-apply">
+          Apply filters
         </Button>
         {values.period !== "all" && (
           <Button type="button" size="sm" variant="outline" asChild>
             <Link
+              prefetch={false}
               href={globalRankingHref(
                 values.levelStep,
                 "all",
@@ -60,6 +68,6 @@ export function GlobalRankingFilters({ values }: GlobalRankingFiltersProps) {
           </Button>
         )}
       </div>
-    </form>
+    </Form>
   );
 }

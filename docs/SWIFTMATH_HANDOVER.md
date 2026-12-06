@@ -7,6 +7,7 @@
 - Phase 04 implementation report reviewed এবং stakeholder-এর explicit visual approval রেকর্ড হয়েছে। ৬ ডিসেম্বর ২০২৬-এ Phase 05 production authorization-এ বলেছেন “I have visually reviewed and approved Phase 04.”
 - ৬ ডিসেম্বর ২০২৬-এ stakeholder Phase 05 ও 05.1–05.3-এর technical closeout পর্যালোচনা করে বলেছেন, “Phase 05-এর visual design অনুমোদন করছি।” Phase 06 Homework Workspace visual review-এর জন্য প্রস্তুত। [Phase 06 report](STUDENT_V4_PHASE_06_HOMEWORK_REPORT_BN.md)
 - Assessment engine-এর grading, deadlines, grading transaction, saved receipt ও native Results navigation স্বাভাবিক regression path-এ ব্যবহৃত হয়।
+- Owner “Start Phase 07 and preview” authorization দিয়েছেন। Institute ও Global Rankings local visual review-এর জন্য প্রস্তুত। [Phase 07 report](STUDENT_V4_PHASE_07_RANKINGS_REPORT_BN.md)
 
 ## Phase 04 closeout
 
@@ -25,6 +26,7 @@
 - [Phase 04 preflight gallery](../.data/student-v4-phase4/index.html) · [Phase 04 implementation gallery](../.data/student-v4-phase4/review.html)
 - [Phase 10 final release checklist](STUDENT_V4_PHASE_10_FINAL_RELEASE_CHECKLIST_BN.md)
 - [Phase 06 Homework report](STUDENT_V4_PHASE_06_HOMEWORK_REPORT_BN.md) · [Homework review gallery](../.data/student-v4-phase6/index.html)
+- [Phase 07 Rankings report](STUDENT_V4_PHASE_07_RANKINGS_REPORT_BN.md) · [Rankings gallery](../.data/student-v4-phase7/index.html)
 
 ## Phase 05 Flash Anzan
 
@@ -40,3 +42,9 @@
 
 - `/student/homework`-এ due-first assignment, First/Final upload steps, local photo preview, agenda এবং compact history যোগ হয়েছে। Existing upload ticket, idempotent server confirmation, timing, late submission এবং private photo authorization কার্যকর আছে।
 - Isolated Homework PostgreSQL ৩১/৩১, Windows production mock storage ৫৬/৫৬ ও previous assessment browser ১২/১২। Browser-এ late finalization, lost response recovery, permission denial ও offline private photo isolation যাচাই হয়েছে। Stakeholder visual approval বাকি। [Approval review](STUDENT_V4_PHASE_06_HOMEWORK_REPORT_BN.md#local-preview-ও-visual-review)
+
+## Phase 07 Rankings
+
+- Institute ও Global standing server-এর official row থেকে আসে। ২০-row presentation pages, নিজের row shortcut, existing filters এবং mobile leaderboard আছে। ৬১টি before/after row, tenant scope, HTML/RSC data minimization, offline privacy ও simulated loading/recovery যাচাই হয়েছে।
+- [Institute preview](http://127.0.0.1:3552/student/ranking) · [Global preview](http://127.0.0.1:3552/student/ranking/global?step=1) · [বাংলা report](STUDENT_V4_PHASE_07_RANKINGS_REPORT_BN.md)
+- Phase 07 visual approval বাকি। Phase 08 অপেক্ষমাণ।

@@ -9,4 +9,5 @@
 - **Phase 05.2** · Network-loss qualification ও progression fix সম্পন্ন এবং stakeholder গ্রহণ করেছেন। [Final fix ও verification](STUDENT_V4_PHASE_05_2_FLASH_FINAL_FIX_BN.md)
 - **Phase 05.3** · অনুমোদিত graded delivery gap ও server-authoritative sequence release কার্যকর। [Sequence fairness closeout](STUDENT_V4_PHASE_05_3_FLASH_SEQUENCE_FAIRNESS_BN.md)
 - **Phase 06** · Homework Assignment Workspace বাস্তবায়ন ও local QA সম্পন্ন। Stakeholder visual approval বাকি। [Report](STUDENT_V4_PHASE_06_HOMEWORK_REPORT_BN.md) · [Before/after gallery](../.data/student-v4-phase6/index.html)
+- **Phase 07** · “Start Phase 07 and preview” authorization অনুসারে Institute ও Global Rankings বাস্তবায়ন ও local QA সম্পন্ন। Visual approval বাকি। [Report](STUDENT_V4_PHASE_07_RANKINGS_REPORT_BN.md) · [Gallery](../.data/student-v4-phase7/index.html)
 - **Phase 10** · Phase 05-এর release follow-up checklist-এ সংরক্ষিত। [Final release checklist](STUDENT_V4_PHASE_10_FINAL_RELEASE_CHECKLIST_BN.md)

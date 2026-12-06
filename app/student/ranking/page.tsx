@@ -1,6 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { Trophy } from "lucide-react";
 
 import { prisma } from "@/lib/prisma";
 import { ACTIVE_LEVEL_FILTER } from "@/lib/active-levels";
@@ -11,44 +9,17 @@ import {
 import { getInstituteLeaderboard } from "@/server/ranking";
 import { loadStudentPageContext } from "@/server/student-page";
 import { StudentPageShell } from "@/components/student/student-page-shell";
-import { RankingTabs } from "@/components/student/ranking-tabs";
 import { RankingFilters } from "@/components/student/ranking-filters";
-import {
-  StudentRankSummary,
-  StudentStandings,
-} from "@/components/student/student-standings";
-import { EmptyState } from "@/components/ui/empty-state";
+import { StudentRankingWorkspace } from "@/components/student/student-standings";
 
 export const metadata: Metadata = {
   title: "Ranking",
 };
 
-function buildRankingSubtitle(filters: {
-  scope: "all" | "group";
-  groupName: string | null;
-  period: "all" | "week" | "month";
-  levelName: string | null;
-}) {
-  const parts = ["Institute leaderboard"];
-
-  if (filters.scope === "group" && filters.groupName) {
-    parts.push(`in ${filters.groupName}`);
-  }
-
-  if (filters.period === "week") parts.push("(last 7 days)");
-  else if (filters.period === "month") parts.push("(last 30 days)");
-
-  if (filters.levelName) {
-    parts.push(`· stats for ${filters.levelName}`);
-  }
-
-  return parts.join(" ") + ".";
-}
-
 export default async function StudentRankingPage({
   searchParams,
 }: {
-  searchParams: Promise<{ period?: string; scope?: string; level?: string }>;
+  searchParams: Promise<{ period?: string; scope?: string; level?: string; page?: string }>;
 }) {
   const { student, institute } = await loadStudentPageContext();
   const params = await searchParams;
@@ -87,7 +58,6 @@ export default async function StudentRankingPage({
     ...(validLevelId && { levelId: validLevelId }),
   });
 
-  const myRank = leaderboard.find((row) => row.studentId === student.id);
   const selectedLevelName =
     validLevelId != null
       ? (levels.find((l) => l.id === validLevelId)?.name ?? null)
@@ -98,64 +68,37 @@ export default async function StudentRankingPage({
     scope: useGroupScope ? ("group" as const) : ("all" as const),
     levelId: validLevelId ?? "all",
   };
+  const context = useGroupScope && groupName
+    ? `${institute?.name ?? "Your institute"} · ${groupName}`
+    : institute?.name ?? "Your institute";
+  const periodLabel = period === "week" ? "Last 7 days" : period === "month" ? "Last 30 days" : "All time";
 
   return (
     <StudentPageShell
       user={student}
       institute={institute}
-      title="Ranking"
-      subtitle={buildRankingSubtitle({
-        scope: filterValues.scope,
-        groupName,
-        period,
-        levelName: selectedLevelName,
-      })}
+      title="Institute Ranking"
+      subtitle="Standings from Standard Practice in your institute."
     >
-      <RankingTabs active="institute" />
-
-      <StudentRankSummary standing={myRank} total={leaderboard.length} />
-
-      <RankingFilters
-        values={filterValues}
-        levels={levels}
-        groupName={groupName}
+      <StudentRankingWorkspace
+        scope="institute"
+        context={context}
+        period={selectedLevelName ? `${selectedLevelName} · ${periodLabel}` : periodLabel}
+        criteria={<>
+          <p>Record at least one in-time Standard Practice pass at 100% accuracy.</p>
+          <p>{formatStrictHundredPolicy(period)} for Standard Practice in this selection. Fastest qualifying time leads.</p>
+        </>}
+        filters={<RankingFilters key={JSON.stringify(filterValues)} values={filterValues} levels={levels} groupName={groupName} />}
+        rows={leaderboard}
+        studentId={student.id}
+        pageParam={params.page}
+        pageHref={(page) => `/student/ranking?${new URLSearchParams({
+          period,
+          scope: filterValues.scope,
+          level: filterValues.levelId,
+          page: String(page),
+        })}`}
       />
-
-      <p className="mb-4 text-sm text-muted-foreground">
-        Your main institute leaderboard
-        {selectedLevelName ? ` for ${selectedLevelName}` : ""}.{" "}
-        {formatStrictHundredPolicy(period)}, then ranked by fastest pass
-        {period === "week"
-          ? " in the last 7 days"
-          : period === "month"
-            ? " in the last 30 days"
-            : ""}
-        . Looking for cross-institute standings? Try{" "}
-        <Link
-          href="/student/ranking/global"
-          className="text-primary underline underline-offset-4"
-        >
-          Global elite
-        </Link>
-        .
-      </p>
-
-      {!myRank && leaderboard.length > 0 && (
-        <p className="mb-4 text-sm text-muted-foreground">
-          {formatStrictHundredPolicy(period)} and pass at least one in time to
-          appear here.
-        </p>
-      )}
-
-      {leaderboard.length === 0 ? (
-        <EmptyState
-          icon={Trophy}
-          title="No qualifying scores yet"
-          description={`${formatStrictHundredPolicy(period)}, with at least one in-time pass.`}
-        />
-      ) : (
-        <StudentStandings rows={leaderboard} studentId={student.id} />
-      )}
     </StudentPageShell>
   );
 }
