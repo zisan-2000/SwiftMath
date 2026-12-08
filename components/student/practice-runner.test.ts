@@ -58,10 +58,11 @@ describe("practice submission and result navigation", () => {
     vi.unstubAllGlobals();
   });
 
-  async function render(timed = false) {
+  async function render(timed = false, mode?: "STANDARD" | "EXAM", items = questions) {
     await act(async () => root.render(createElement(PracticeRunner, {
       sessionId,
-      questions,
+      questions: items,
+      mode,
       timed,
       draftKey: key,
       serverNow: 1_000,
@@ -74,6 +75,37 @@ describe("practice submission and result navigation", () => {
       new Event("submit", { bubbles: true, cancelable: true }),
     );
   }
+
+  it("preserves restored answers and question order between Standard worksheet and Focus mode", async () => {
+    const items = [...questions, { id: "q2", index: 1, prompt: "5 − 5" }];
+    savePracticeDraft(sessionStorage, key, { q1: "-3", q2: "0" });
+    actions.submit.mockResolvedValueOnce({ status: "COMPLETED" });
+    await render(false, "STANDARD", items);
+    const click = async (name: string) => {
+      const button = [...container.querySelectorAll("button")].find(item => item.textContent?.trim() === name);
+      expect(button).toBeDefined();
+      await act(async () => button!.click());
+    };
+    expect(container.querySelectorAll(".sv-answer-input")).toHaveLength(2);
+    await click("Focus mode");
+    expect(container.querySelectorAll(".sv-answer-input")).toHaveLength(1);
+    expect(container.querySelector<HTMLInputElement>("#answer-q1")?.value).toBe("-3");
+    await click("Next");
+    expect(container.querySelector<HTMLInputElement>("#answer-q2")?.value).toBe("0");
+    await click("Previous");
+    expect(container.querySelector<HTMLInputElement>("#answer-q1")?.value).toBe("-3");
+    await click("Worksheet");
+    expect(container.querySelectorAll(".sv-answer-input")).toHaveLength(2);
+    await act(async () => submit());
+    expect(actions.submit).toHaveBeenCalledExactlyOnceWith(sessionId,
+      [{ id: "q1", answer: -3 }, { id: "q2", answer: 0 }], { tabBlurCount: 0 });
+  });
+
+  it("keeps Scheduled Exam on its existing worksheet navigation", async () => {
+    await render(false, "EXAM", [...questions, { id: "q2", index: 1, prompt: "5 − 5" }]);
+    expect(container.querySelector(".sv-assessment-view")).toBeNull();
+    expect(container.querySelectorAll(".sv-answer-input")).toHaveLength(2);
+  });
 
   it("waits for the saved receipt, blocks duplicate submits, and opens the result once", async () => {
     let confirm!: (result: { status: "COMPLETED" }) => void;

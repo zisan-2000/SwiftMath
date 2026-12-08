@@ -44,7 +44,7 @@ export function PracticeAnswerReview({ questions }: { questions: PracticeReviewQ
   const visible = filtered.slice(0, limit);
 
   return (
-    <section className="assessment-review" id="assessment-review" aria-labelledby="assessment-review-heading">
+    <section className="assessment-review" id="assessment-review" aria-labelledby="assessment-review-heading" tabIndex={-1}>
       <div className="assessment-review-header">
         <h2 id="assessment-review-heading">Review your answers</h2>
         <div role="group" aria-label="Filter answers" className="assessment-review-filters">

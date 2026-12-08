@@ -25,7 +25,7 @@ export function AccountPageShell({
 }: AccountPageShellProps) {
   if (user.role === Role.STUDENT) {
     return (
-      <div className="student-portal">
+      <div className="student-portal" data-student-v5>
         <StudentPageShell
           user={user}
           institute={institute}

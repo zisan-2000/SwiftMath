@@ -97,6 +97,7 @@ export default async function StudentDashboardPage({
   const startAccess = !pendingExam && !showPracticeInProgress && profile?.currentLevel
     ? await checkStudentLevelAccess(user.id, user.instituteId, profile.currentLevel.id)
     : null;
+  const actionTone = pendingExam ? "exam" : !profile?.currentLevel || startAccess?.allowed === false ? "waiting" : "practice";
 
   const nextAction = pendingExam ? (
     <>
@@ -105,9 +106,9 @@ export default async function StudentDashboardPage({
           ? "Exam in progress"
           : "Scheduled exam available"}
       </p>
-      <h3>
+      <h2>
         {pendingExam.title ?? "Scheduled exam"}
-      </h3>
+      </h2>
       <p>
         {pendingExam.level.name} · pass at {pendingExam.level.passAccuracy}% ·
         closes{" "}<time dateTime={pendingExam.closesAt.toISOString()}>{formatDhakaDateTime(pendingExam.closesAt)}</time>
@@ -141,9 +142,9 @@ export default async function StudentDashboardPage({
   ) : showPracticeInProgress && pendingSession ? (
     <>
       <p className="atelier-action-label">Practice in progress</p>
-      <h3>
+      <h2>
         {pendingSession.level.name}
-      </h3>
+      </h2>
       <p>
         {pendingSession.mode === PracticeMode.REVIEW
           ? "Review mode — no timer"
@@ -161,14 +162,14 @@ export default async function StudentDashboardPage({
   ) : startAccess && !startAccess.allowed ? (
     <>
       <p className="atelier-action-label"><LockKeyhole size={14} aria-hidden="true" /> Practice locked</p>
-      <h3>{profile?.currentLevel?.name}</h3>
+      <h2>{profile?.currentLevel?.name}</h2>
       <p>{startAccess.message ?? "Ask your teacher about your next practice step."}</p>
       <Link href="/student/practice" className="atelier-dashboard-link">View practice options</Link>
     </>
   ) : profile?.currentLevel ? (
     <>
       <p className="atelier-action-label">Next practice</p>
-      <h3>{profile.currentLevel.name}</h3>
+      <h2>{profile.currentLevel.name}</h2>
       <p>One timed set at your current practice level.</p>
       <form action={startSessionAction}>
         <DashboardStartPracticeButton />
@@ -177,9 +178,9 @@ export default async function StudentDashboardPage({
   ) : (
     <>
       <p className="atelier-action-label"><LockKeyhole size={14} aria-hidden="true" /> Teacher assignment</p>
-      <h3>
+      <h2>
         Waiting for your starting level
-      </h3>
+      </h2>
       <p>
         Ask your teacher to assign a practice sub-level.
       </p>
@@ -193,10 +194,7 @@ export default async function StudentDashboardPage({
       dashboard
       user={user}
       institute={institute}
-      title="My learning journey"
-      actions={
-        <InstallAppButton appName={institute?.name ?? APP_NAME} size="sm" />
-      }
+      title="Home"
     >
       <StudentDashboard
         studentName={user.name}
@@ -208,10 +206,14 @@ export default async function StudentDashboardPage({
         rank={instituteRank}
         classPerformance={classPerformance}
         nextAction={nextAction}
+        actionTone={actionTone}
         practiceLocked={startAccess?.allowed === false}
         actionError={examErrorMessage}
         homework={homework}
       />
+      <div className="sv-dashboard-utility">
+        <InstallAppButton appName={institute?.name ?? APP_NAME} size="sm" />
+      </div>
     </StudentPageShell>
   );
 }

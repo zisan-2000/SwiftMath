@@ -11,3 +11,8 @@
 - **Phase 06** · Homework Assignment Workspace বাস্তবায়ন ও local QA সম্পন্ন। Stakeholder visual approval বাকি। [Report](STUDENT_V4_PHASE_06_HOMEWORK_REPORT_BN.md) · [Before/after gallery](../.data/student-v4-phase6/index.html)
 - **Phase 07** · “Start Phase 07 and preview” authorization অনুসারে Institute ও Global Rankings বাস্তবায়ন ও local QA সম্পন্ন। Visual approval বাকি। [Report](STUDENT_V4_PHASE_07_RANKINGS_REPORT_BN.md) · [Gallery](../.data/student-v4-phase7/index.html)
 - **Phase 10** · Phase 05-এর release follow-up checklist-এ সংরক্ষিত। [Final release checklist](STUDENT_V4_PHASE_10_FINAL_RELEASE_CHECKLIST_BN.md)
+
+## SwiftMath V5
+
+- **Student Mobile Experience** · Student navigation, Practice Focus mode, Homework, Ranking ও Settings-এর implementation এবং স্থানীয় QA evidence প্রস্তুত। ১২টি screen-এর ৩০০টি responsive case ও ২৪টি axe scan সম্পন্ন। Final physical-device, Linux runtime এবং stakeholder review release checklist-এ আছে। [V5 implementation report](STUDENT_V5_WORLD_CLASS_MOBILE_EXPERIENCE_REPORT_BN.md) · [Before/after gallery](../.data/student-v5/index.html)
+- **Student Dashboard refinement** · মূল Exam বা Practice action ও Homework সামনে আনা হয়েছে। Authenticated comparison-এ ৩৯০ px-এ Resume action ১৩৬ px ওপরে এসেছে। [Dashboard gallery](../.data/student-home-mobile/index.html)

@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useCallback, useEffect, useRef, useState } from "react";
-import { ArrowDown, Check, CircleAlert, Clock3 } from "lucide-react";
+import { ArrowDown, Check, ChevronLeft, ChevronRight, CircleAlert, Clock3 } from "lucide-react";
 
 import {
   getPracticeSubmissionStatusAction,
@@ -83,7 +83,7 @@ function PracticeCountdown({ secondsLeft, timed }: { secondsLeft: number; timed:
   );
 }
 
-const PracticeQuestion = memo(function PracticeQuestion({ question, nextId, value, disabled, active, onAnswer, onFocus }: {
+const PracticeQuestion = memo(function PracticeQuestion({ question, nextId, value, disabled, active, onAnswer, onFocus, onNext }: {
   question: RunnerQuestion;
   nextId?: string;
   value: string;
@@ -91,6 +91,7 @@ const PracticeQuestion = memo(function PracticeQuestion({ question, nextId, valu
   active: boolean;
   onAnswer: (id: string, value: string) => void;
   onFocus: (id: string) => void;
+  onNext: (id: string) => void;
 }) {
   const inputId = `answer-${question.id}`;
   const answered = isAnswered(value);
@@ -122,7 +123,7 @@ const PracticeQuestion = memo(function PracticeQuestion({ question, nextId, valu
             onKeyDown={event => {
               if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
               event.preventDefault();
-              if (nextId) focusAnswer(nextId);
+              if (nextId) onNext(nextId);
               else event.currentTarget.blur();
             }}
             className="sv-answer-input"
@@ -167,6 +168,18 @@ export function PracticeRunner({
   );
   const [ready, setReady] = useState(false);
   const [activeQuestion, setActiveQuestion] = useState(questions[0]?.id);
+  const [focusView, setFocusView] = useState(false);
+  const navigateQuestion = useCallback((id: string, focusInput = true) => {
+    setActiveQuestion(id);
+    if (!focusView) {
+      focusAnswer(id);
+      return;
+    }
+    requestAnimationFrame(() => {
+      if (focusInput) focusAnswer(id);
+      else document.getElementById(`question-${id}`)?.focus();
+    });
+  }, [focusView]);
   const [storageAvailable, setStorageAvailable] = useState(true);
   const [phase, setPhase] = useState<
     "ready" | "submitting" | "recovering" | "failed" | "saved"
@@ -395,9 +408,12 @@ export function PracticeRunner({
   const unansweredCount = questions.length - answeredCount;
   const statusMessage = message || (timeUp ? "Time is up. Saving your result." : "");
   const answersDisabled = !ready || busy || timeUp || phase === "saved";
+  const activePosition = Math.max(0, questions.findIndex(question => question.id === activeQuestion));
+  const activeItem = questions[activePosition];
+  const visibleQuestions = focusView && activeItem ? [activeItem] : questions;
 
   return (
-    <div className="assessment-player" data-mode={mode}>
+    <div className="assessment-player" data-mode={mode} data-focus-view={focusView || undefined}>
       <div className="assessment-toolbar" data-urgent={lowTime || timeUp}>
         <div className="assessment-progress">
           <strong>{answeredCount} / {questions.length} <span>answered</span></strong>
@@ -424,7 +440,13 @@ export function PracticeRunner({
         <p role="status" className="assessment-storage">This browser cannot save a draft. Keep this page open until you submit.</p>
       )}
 
-      <details className="assessment-navigation" open={questions.length <= 20}>
+      {mode === "STANDARD" && questions.length > 1 && (
+        <div className="sv-assessment-view" role="group" aria-label="Question layout">
+          <button type="button" aria-pressed={!focusView} onClick={() => setFocusView(false)}>Worksheet</button>
+          <button type="button" aria-pressed={focusView} onClick={() => setFocusView(true)}>Focus mode</button>
+        </div>
+      )}
+      <details className="assessment-navigation" open={questions.length <= 20 && !focusView}>
         <summary>Jump to a question <span>{unansweredCount} unanswered</span></summary>
         <nav aria-label="Questions" className="assessment-question-grid">
           {questions.map(question => {
@@ -435,10 +457,7 @@ export function PracticeRunner({
                 aria-current={activeQuestion === question.id ? "step" : undefined}
                 data-answered={answered}
                 disabled={phase === "saved"}
-                onClick={() => {
-                  setActiveQuestion(question.id);
-                  focusAnswer(question.id);
-                }}
+                onClick={() => navigateQuestion(question.id)}
               >
                 {question.index + 1}
                 {answered && <Check size={11} className="assessment-nav-check" aria-hidden="true" />}
@@ -455,19 +474,33 @@ export function PracticeRunner({
         }}
       >
         <ol className="assessment-question-list">
-          {questions.map((question, position) => (
+          {visibleQuestions.map((question, index) => (
             <PracticeQuestion
               key={question.id}
               question={question}
-              nextId={questions[position + 1]?.id}
+              nextId={questions[(focusView ? activePosition : index) + 1]?.id}
               active={question.id === activeQuestion}
               value={answers[question.id] ?? ""}
               disabled={answersDisabled}
               onFocus={setActiveQuestion}
               onAnswer={updateAnswer}
+              onNext={navigateQuestion}
             />
           ))}
         </ol>
+        {focusView && (
+          <nav className="sv-question-pager" aria-label="Focus mode questions">
+            <Button type="button" variant="outline" disabled={answersDisabled || activePosition === 0}
+              onClick={() => navigateQuestion(questions[activePosition - 1].id, false)}>
+              <ChevronLeft aria-hidden="true" /> Previous
+            </Button>
+            <span role="status">{activePosition + 1} of {questions.length}</span>
+            <Button type="button" variant="outline" disabled={answersDisabled || activePosition >= questions.length - 1}
+              onClick={() => navigateQuestion(questions[activePosition + 1].id, false)}>
+              Next <ChevronRight aria-hidden="true" />
+            </Button>
+          </nav>
+        )}
         <div className="assessment-submit-bar">
           <div>
             <strong>{unansweredCount ? `${unansweredCount} unanswered` : "All questions answered"}</strong>

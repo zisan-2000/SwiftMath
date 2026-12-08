@@ -1,7 +1,6 @@
 import Link from "next/link";
 
 import { cn } from "@/lib/utils";
-import type { Role } from "@/lib/generated/prisma/enums";
 import {
   formatNotificationTypeLabel,
   notificationInboxHref,
@@ -9,7 +8,7 @@ import {
   type NotificationInboxFilters,
   type NotificationReadFilter,
 } from "@/lib/notifications";
-import { NotificationType } from "@/lib/generated/prisma/enums";
+import { Role, NotificationType } from "@/lib/generated/prisma/enums";
 
 /** Server-rendered filter bar for the notifications inbox. */
 export function NotificationInboxFilters({
@@ -20,6 +19,27 @@ export function NotificationInboxFilters({
   filters: NotificationInboxFilters;
 }) {
   const typeOptions = notificationTypeFilterOptions(role);
+
+  if (role === Role.STUDENT) {
+    return (
+      <div className="sv-inbox-filters">
+        <nav aria-label="Notification read status">
+          {(["all", "unread"] as const).map(read => (
+            <FilterPill key={read} href={notificationInboxHref(role, { read, type: filters.type })!}
+              active={filters.read === read} label={read === "all" ? "All" : "Unread"} />
+          ))}
+        </nav>
+        <form action="/student/notifications">
+          {filters.read === "unread" && <input type="hidden" name="read" value="unread" />}
+          <select key={filters.type ?? "all"} name="type" defaultValue={filters.type ?? ""} aria-label="Notification type">
+            <option value="">All types</option>
+            {typeOptions.map(type => <option key={type} value={type}>{formatNotificationTypeLabel(type)}</option>)}
+          </select>
+          <button type="submit">Apply</button>
+        </form>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-3 border-b border-border px-5 py-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">

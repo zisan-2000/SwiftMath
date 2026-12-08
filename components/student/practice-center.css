@@ -92,20 +92,21 @@
   width: min(91%, 22rem);
   max-block-size: 10rem;
 }
-.atelier-training-requirements dl {
+.atelier-training-rules {
   display: flex;
   width: 100%;
   gap: .45rem;
   justify-content: space-between;
+  margin-block-end: .75rem;
   padding: .75rem .85rem;
   background: var(--v4-surface);
   border: 1px solid var(--v4-line);
   border-radius: var(--v4-radius);
 }
-.atelier-training-requirements dl > div { min-width: 0; }
-.atelier-training-requirements dt,
+.atelier-training-rules > div { min-width: 0; }
+.atelier-training-rules dt,
 .atelier-training-challenge dt { color: var(--v4-muted); font-size: .75rem; }
-.atelier-training-requirements dd,
+.atelier-training-rules dd,
 .atelier-training-challenge dd,
 .atelier-training-outcome strong {
   margin-top: .15rem;
@@ -299,15 +300,9 @@
 }
 @media (width < 680px) {
   .atelier-training-standard, .atelier-training-options { grid-template-columns: minmax(0,1fr); }
-  .atelier-training-requirements {
-    padding-block: .65rem;
-    border-inline-start: 0;
-    border-top: 1px solid var(--v4-line);
-    background-image: none;
-  }
-  .atelier-training-requirements > svg { display: none; }
-  .atelier-training-requirements dl { border: 0; padding: .3rem 0; }
-  .atelier-training-requirements dd { font-size: .88rem; }
+  .atelier-training-requirements { display: none; }
+  .atelier-training-rules { padding: .5rem .6rem; }
+  .atelier-training-rules dd { font-size: .88rem; }
   .atelier-training-options article { padding: .8rem .92rem; }
   .atelier-training-history li { grid-template-columns: minmax(0,1.2fr) minmax(7.1rem,1fr); }
   .atelier-training-attempt-name { grid-area: 1 / 1; }

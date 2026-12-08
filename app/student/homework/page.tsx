@@ -103,11 +103,6 @@ function AssignmentDesk({ row, now, mayUpload, studentId, featured = false }: {
           {featured && <HomeworkDeadline remainingMs={occurrence.dueAt.getTime() - now.getTime()} />}
         </div>
       </header>
-      <dl className="hw-facts">
-        <div><dt>Opens</dt><dd><DhakaTime date={occurrence.opensAt} /></dd></div>
-        <div><dt>Time limit</dt><dd>{occurrence.timeLimitMinutesSnapshot} min</dd></div>
-        <div><dt>Maximum score</dt><dd>{occurrence.maxScoreSnapshot.toString()}</dd></div>
-      </dl>
       <ol className="hw-steps" aria-label="Submission steps">
         <li data-complete={finalStep || undefined} aria-current={!finalStep ? "step" : undefined}>
           {finalStep ? <Check size={16} aria-hidden="true" /> : <Camera size={16} aria-hidden="true" />}
@@ -129,7 +124,7 @@ function AssignmentDesk({ row, now, mayUpload, studentId, featured = false }: {
             initialElapsedSeconds={elapsedSecondsSince(latest.startedAt, now)}
             timeLimitMinutes={occurrence.timeLimitMinutesSnapshot}
           />}
-        </> : <p>Choose the workbook page and a clear first photo. The timer starts when the server saves your first photo.</p>}
+        </> : <p>The timer starts when your first photo is saved.</p>}
         {latest?.status === "RESUBMISSION_REQUESTED" && latest.teacherComment && (
           <p className="hw-feedback"><strong>Teacher feedback</strong>{latest.teacherComment}</p>
         )}
@@ -141,6 +136,14 @@ function AssignmentDesk({ row, now, mayUpload, studentId, featured = false }: {
           studentId={studentId}
         /> : <p className="hw-late-note">Photo submission is unavailable for your account. Ask your institute for help.</p>}
       </div>
+      <details className="hw-assignment-details">
+        <summary>Assignment details</summary>
+        <dl className="hw-facts">
+          <div><dt>Opens</dt><dd><DhakaTime date={occurrence.opensAt} /></dd></div>
+          <div><dt>Time limit</dt><dd>{occurrence.timeLimitMinutesSnapshot} min</dd></div>
+          <div><dt>Maximum score</dt><dd>{occurrence.maxScoreSnapshot.toString()}</dd></div>
+        </dl>
+      </details>
     </div>
   );
 }
@@ -218,9 +221,14 @@ export default async function StudentHomeworkPage({ searchParams }: { searchPara
     <StudentPageShell user={student} institute={institute} title="Homework" subtitle="Assignments and deadlines · Dhaka time">
       <div className="hw-workspace">
         {(query.error || query.success) && <p className="sv-homework-message" role={query.error ? "alert" : "status"}>{query.error ?? query.success}</p>}
+        <nav className="sv-workspace-shortcuts" aria-label="Homework sections">
+          <a href="#homework-current">Current</a>
+          <a href="#homework-agenda">Schedule</a>
+          <a href="#homework-history">History</a>
+        </nav>
         <datalist id="homework-page-suggestions">{suggestions.map((page) => <option key={page} value={page} />)}</datalist>
         <div className="hw-layout">
-          <div className="hw-main">
+          <div className="hw-main" id="homework-current">
             {featured && <section className="hw-feature" aria-labelledby={`assignment-${featured.id}`}>
               <AssignmentDesk row={featured} now={now} mayUpload={mayUpload} studentId={student.id} featured />
             </section>}

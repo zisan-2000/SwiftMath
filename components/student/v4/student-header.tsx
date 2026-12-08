@@ -2,13 +2,14 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { Bell, LogOut, Menu, X } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { ArrowLeft, Bell, LogOut, Menu, X } from "lucide-react";
 import { Content } from "@radix-ui/react-dialog";
 import { Brand } from "@/components/nav/brand";
 import { useNotificationSync } from "@/components/nav/notification-sync-provider";
 import { UserMenu, useUserSignOut } from "@/components/nav/user-menu";
 import { NotificationRow } from "@/components/notifications/notification-row";
-import { ThemeToggle } from "@/components/theme-toggle";
+import { StudentConnectionStatus } from "@/components/student/v5/student-connection-status";
 import { Dialog, DialogClose, DialogDescription, DialogOverlay, DialogPortal, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { StudentNavigation, StudentPageContext } from "./student-navigation";
@@ -101,18 +102,30 @@ export function StudentHeader({ instituteName, instituteLogoUrl, studentName, fl
   title: string;
 }) {
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
+  const pathname = usePathname();
+  const parent = pathname === "/student/ranking/global" ? "/student/ranking" :
+    pathname === "/student/help/install" ? "/account" :
+    pathname === "/student/notifications" || pathname === "/account" ? "/student" : null;
   return (
     <>
       <header className="atelier-header">
-        <StudentDrawer instituteName={instituteName} instituteLogoUrl={instituteLogoUrl} flashEnabled={flashEnabled} container={container} />
-        <Brand role="STUDENT" instituteName={instituteName} logoUrl={instituteLogoUrl} className="atelier-mobile-brand" />
+        {parent ? (
+          <Link className="atelier-control sv-mobile-back" href={parent}
+            aria-label={parent === "/account" ? "Back to account" : parent === "/student/ranking" ? "Back to institute ranking" : "Back to home"}>
+            <ArrowLeft aria-hidden="true" />
+          </Link>
+        ) : <StudentDrawer instituteName={instituteName} instituteLogoUrl={instituteLogoUrl} flashEnabled={flashEnabled} container={container} />}
+        <div className="sv-mobile-identity">
+          <span className="sv-mobile-title">{title}</span>
+          <Brand role="STUDENT" instituteName={instituteName} logoUrl={instituteLogoUrl} className="atelier-mobile-brand" />
+        </div>
         <StudentPageContext title={title} />
         <div className="atelier-header-actions">
           <StudentNotifications container={container} />
-          <ThemeToggle className="atelier-control" />
           <UserMenu user={{ name: studentName, role: "STUDENT" }} container={container} student />
         </div>
       </header>
+      <StudentConnectionStatus />
       <div ref={setContainer} />
     </>
   );

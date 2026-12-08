@@ -72,7 +72,7 @@ export function UserMenu({
         )}
       >
         <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground" aria-hidden="true">
-          {initials(user.name)}
+          {student ? <UserIcon size={16} aria-hidden="true" /> : initials(user.name)}
         </span>
         <span className="hidden min-w-0 sm:block">
           <span className="block max-w-[10rem] truncate text-sm font-medium leading-tight text-foreground">

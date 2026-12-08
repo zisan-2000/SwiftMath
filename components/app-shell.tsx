@@ -76,6 +76,8 @@ export async function AppShell({
   const pollIntervalMs = getNotificationPollIntervalMs();
   const NavComponent = showNotificationSync ? SidebarNavWithBadges : SidebarNav;
   const useStudentPortal = studentPortal && user.role === "STUDENT";
+  const studentHome = useStudentPortal && dashboard;
+  const showDashboardFlashShortcut = dashboard && showFlash && !studentHome;
 
   const shell = (
     <div
@@ -190,8 +192,8 @@ export async function AppShell({
               dashboard ? "max-w-7xl" : "max-w-5xl",
             )}
           >
-            <div className="app-page-heading mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="min-w-0">
+            {(!studentHome || actions) && <div className="app-page-heading mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              {!studentHome && <div className="min-w-0">
                 <h1
                   className={cn(
                     "font-semibold tracking-tight text-foreground",
@@ -205,8 +207,8 @@ export async function AppShell({
                     {subtitle}
                   </p>
                 )}
-              </div>
-              {(actions || (dashboard && showFlash)) && (
+              </div>}
+              {(actions || showDashboardFlashShortcut) && (
                 <div
                   className={cn(
                     "flex items-center gap-2",
@@ -214,7 +216,7 @@ export async function AppShell({
                   )}
                 >
                   {actions}
-                  {dashboard && showFlash && (
+                  {showDashboardFlashShortcut && (
                     <Link
                       className="rounded-xl border border-primary/20 bg-primary/10 px-4 py-2 text-sm font-medium text-primary"
                       href={`/${user.role.toLowerCase()}/flash-anzan`}
@@ -224,7 +226,7 @@ export async function AppShell({
                   )}
                 </div>
               )}
-            </div>
+            </div>}
             {subNav}
             {children}
           </div>

@@ -11,7 +11,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 
-export function NotificationSoundPanel() {
+export function NotificationSoundPanel({ student = false }: { student?: boolean } = {}) {
   const [enabled, setEnabled] = useState(() => readNotificationSoundEnabled());
 
   function handleToggle() {
@@ -25,7 +25,7 @@ export function NotificationSoundPanel() {
   }
 
   return (
-    <div className="flex items-start justify-between gap-4">
+    <div className={student ? "flex flex-wrap items-start justify-between gap-4" : "flex items-start justify-between gap-4"}>
       <div className="min-w-0">
         <Label className="font-medium text-foreground">Notification sound</Label>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -52,7 +52,7 @@ export function NotificationSoundPanel() {
           onClick={handleToggle}
           aria-pressed={enabled}
           aria-label={
-            enabled
+            student ? `Notification sound ${enabled ? "on" : "muted"}` : enabled
               ? "Mute notification sound for this browser"
               : "Enable notification sound for this browser"
           }

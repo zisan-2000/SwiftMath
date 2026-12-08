@@ -57,7 +57,7 @@ export function StudentRankingWorkspace({
           )}
           <div className="ranking-beads" aria-hidden="true"><i /><i /><i /><i /><i /></div>
         </section>
-        <details className="ranking-criteria" open={!own || undefined}>
+        <details className="ranking-criteria">
           <summary>
             <span>How to qualify<small>100% in-time pass · Fastest time leads</small></span>
             <ChevronDown size={17} aria-hidden="true" />

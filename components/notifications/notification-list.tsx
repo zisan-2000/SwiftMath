@@ -12,6 +12,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { NotificationPaginationNav } from "@/components/notifications/notification-pagination-nav";
 import { NotificationRow } from "@/components/notifications/notification-row";
 
+const inboxDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka", dateStyle: "short" });
+
 /** Paginated notification inbox for student/teacher/admin roles. */
 export function NotificationList({
   role,
@@ -43,15 +45,29 @@ export function NotificationList({
     );
   }
 
+  const student = role === Role.STUDENT;
+  const todayKey = inboxDate.format(new Date());
+  const groups = student
+    ? [
+      { label: "Today", rows: items.filter(item => inboxDate.format(new Date(item.createdAt)) === todayKey) },
+      { label: "Earlier", rows: items.filter(item => inboxDate.format(new Date(item.createdAt)) !== todayKey) },
+    ].filter(group => group.rows.length > 0)
+    : [{ label: "", rows: items }];
+
   return (
     <>
-      <ul className="divide-y divide-border">
-        {items.map((item) => (
+      {groups.map(({ label, rows }) => (
+        <div key={label}>
+          {label && <h3 className="sv-inbox-day">{label}</h3>}
+          <ul className="divide-y divide-border" aria-label={label || undefined}>
+            {rows.map((item) => (
           <li key={item.id}>
-            <NotificationRow item={item} studentInbox={role === Role.STUDENT} studentTime={role === Role.STUDENT} />
+            <NotificationRow item={item} studentInbox={student} studentTime={student} />
           </li>
-        ))}
-      </ul>
+            ))}
+          </ul>
+        </div>
+      ))}
 
       {role !== Role.STUDENT && unreadCount > 0 && filters.read === "all" && (
         <p className="border-t border-border px-5 py-3 text-xs text-muted-foreground">

@@ -1,0 +1,243 @@
+[data-student-v5] {
+  --sv-touch: 2.75rem;
+  --sv-primary-touch: 3rem;
+  --sv-space: clamp(.875rem, 2.1vw, 1.4rem);
+  --sv-segment-radius: .75rem;
+  --sv-mobile-gutter: max(1rem, env(safe-area-inset-left, 0px));
+}
+
+[data-student-v5] :where([id]:target) {
+  scroll-margin-block-start: 5rem;
+}
+
+.sv-mobile-identity { display: none; }
+[data-student-v5] .atelier-header .sv-mobile-back { display: none; }
+
+.sv-connection {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .65rem var(--sv-gutter);
+  background: var(--v4-gold);
+  color: var(--v4-on-gold);
+  font-size: .875rem;
+}
+
+.sv-connection svg { flex: none; }
+
+.sv-dashboard-utility:not(:empty) { margin-block-start: var(--sv-space); }
+.sv-dashboard-utility a, .sv-dashboard-utility button { min-height: var(--sv-touch); }
+
+.sv-settings {
+  display: grid;
+  gap: var(--sv-space);
+  max-width: 45rem;
+  min-width: 0;
+}
+
+.sv-settings > section {
+  border: 1px solid var(--sv-line);
+  border-radius: var(--sv-radius);
+  background: var(--sv-card);
+  min-width: 0;
+}
+
+.sv-settings h2 {
+  padding: .85rem 1rem .6rem;
+  color: var(--sv-muted);
+  font-size: .875rem;
+  font-weight: 700;
+}
+
+.sv-settings-row, .sv-settings details > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .6rem;
+  min-height: var(--sv-primary-touch);
+  padding: .6rem 1rem;
+  border-top: 1px solid var(--sv-line);
+  font-size: .9375rem;
+}
+
+.sv-settings-row dt { color: var(--sv-muted); }
+.sv-settings-row dd { overflow-wrap: anywhere; text-align: end; }
+.sv-settings details > summary { cursor: pointer; font-weight: 650; }
+.sv-settings details > summary::-webkit-details-marker { display: none; }
+.sv-settings details > summary::after {
+  content: "";
+  width: .5rem;
+  height: .5rem;
+  border: solid var(--sv-muted);
+  border-width: 0 1.5px 1.5px 0;
+  rotate: 45deg;
+  flex: none;
+}
+.sv-settings details[open] > summary::after { rotate: 225deg; }
+.sv-settings details > div, .sv-settings-panel, .sv-settings-push { padding: .85rem 1rem; }
+.sv-settings-push, .sv-settings-panel { border-top: 1px solid var(--sv-line); }
+.sv-settings-push h3 { margin-block-end: .6rem; font-weight: 650; }
+.sv-settings > button { justify-self: start; min-height: var(--sv-primary-touch); }
+
+.sv-inbox-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .625rem;
+  padding: .75rem var(--sv-space);
+  border-block: 1px solid var(--sv-line);
+}
+
+.sv-inbox-filters form { display: flex; gap: .4rem; min-width: 0; }
+.sv-settings select, .sv-inbox-filters select, .sv-inbox-filters form button {
+  border: 1px solid var(--sv-line);
+  border-radius: var(--sv-segment-radius);
+  padding-inline: .6rem;
+  min-width: 0;
+  min-height: var(--sv-touch);
+  color: var(--sv-ink);
+  background: var(--sv-card);
+}
+
+.sv-inbox-filters nav, .sv-assessment-view, .sv-workspace-shortcuts {
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  padding: .2rem;
+  border: 1px solid var(--sv-line);
+  border-radius: var(--sv-segment-radius);
+  background: var(--sv-card);
+  color: var(--sv-ink);
+}
+
+:is(.sv-inbox-filters nav, .sv-assessment-view, .sv-workspace-shortcuts) > :is(a, button) {
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: .55rem;
+  min-height: var(--sv-touch);
+  padding: .4rem .65rem;
+  font-size: .875rem;
+  font-weight: 650;
+  transition: background-color var(--v4-feedback);
+}
+
+:is(.sv-inbox-filters nav, .sv-assessment-view, .sv-workspace-shortcuts) > :is([aria-current], [aria-pressed="true"], :hover) {
+  background: var(--sv-wash);
+  color: var(--sv-accent);
+}
+
+.sv-inbox-day {
+  padding: .7rem var(--sv-space) .35rem;
+  color: var(--sv-muted);
+  font-size: .8125rem;
+  font-weight: 700;
+}
+
+.sv-assessment-view { margin-block-start: .75rem; }
+.sv-question-pager {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .35rem;
+  padding-block: .65rem;
+  font-size: .875rem;
+  color: var(--sv-muted);
+}
+
+.sv-question-pager button { min-height: var(--sv-touch); }
+.assessment-player[data-focus-view] .assessment-question {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: 1rem;
+  padding: clamp(1rem, 4vw, 2rem);
+  text-align: center;
+}
+.assessment-player[data-focus-view] .assessment-expression {
+  font-size: clamp(1.4rem, 6.5vw, 3rem);
+}
+.assessment-player[data-focus-view] .assessment-question-control {
+  grid-column: 1;
+  width: min(100%, 18rem);
+  max-width: none;
+}
+.assessment-player[data-focus-view] .assessment-answer-controls { justify-content: center; }
+.assessment-player[data-focus-view] .assessment-question:focus-visible {
+  outline: 2px solid var(--sv-accent);
+  outline-offset: -3px;
+}
+.assessment-player[data-focus-view] .assessment-question { scroll-margin-block-start: 9rem; }
+
+.sv-workspace-shortcuts { margin-block-end: var(--sv-space); }
+.sv-workspace-shortcuts a { min-width: 0; }
+
+.hw-assignment-details { border-top: 1px solid var(--sv-line); }
+.hw-assignment-details > summary {
+  min-height: var(--sv-touch);
+  padding-block: .65rem;
+  cursor: pointer;
+  font-size: .875rem;
+  font-weight: 630;
+}
+
+.sv-route-error {
+  display: grid;
+  gap: 1rem;
+  justify-items: start;
+  max-width: 34rem;
+  margin-inline: auto;
+  padding: clamp(2rem, 8vw, 5rem) 1rem;
+  overflow-wrap: anywhere;
+}
+.sv-route-error h1 { font-size: clamp(1.5rem, 4vw, 2rem); font-weight: 720; }
+.sv-route-error > div { display: flex; gap: .5rem; flex-wrap: wrap; }
+.sv-error-reference { color: var(--sv-muted); font-size: .875rem; }
+
+@media (width < 64rem) {
+  [data-student-v5] .atelier-header .sv-mobile-back { display: inline-flex; }
+  .sv-mobile-identity { display: grid; min-width: 0; flex: 1; }
+  .sv-mobile-title { font-size: .875rem; font-weight: 740; line-height: 1.25; overflow-wrap: anywhere; }
+  .sv-mobile-identity .atelier-mobile-brand { gap: .35rem; padding-block: .2rem; }
+  .sv-mobile-identity .atelier-mobile-brand > :is(img, span:first-child) { width: 1.25rem; height: 1.25rem; }
+  .sv-mobile-identity .atelier-mobile-brand > span:last-child > span:first-child {
+    color: var(--v4-muted);
+    font-size: .75rem;
+    line-height: 1.2;
+  }
+  [data-student-v5] .atelier-theme { --atelier-dock-size: calc(4.05rem + env(safe-area-inset-bottom, 0px)); }
+  [data-student-v5] .atelier-dock a { min-height: var(--sv-primary-touch); }
+  [data-student-v5] .atelier-dock a[aria-current] .atelier-dock-symbol {
+    color: var(--v4-on-action);
+    background: var(--v4-action);
+    border-radius: 1rem;
+  }
+}
+
+@media (width < 48rem) {
+  [data-student-v5] [data-student-portal] #main-content {
+    padding-inline: var(--sv-mobile-gutter) max(1rem, env(safe-area-inset-right, 0px));
+    padding-block-start: 1rem;
+  }
+  [data-student-v5] #main-content .app-page-heading { gap: .5rem; margin-block-end: .9rem; }
+  [data-student-v5] #main-content .app-page-heading h1 { font-size: clamp(1.5rem, 6vw, 1.8rem); }
+  [data-student-v5] .atelier-training-modes .atelier-training-button { min-height: var(--sv-primary-touch); }
+  [data-student-v5] .flash-center :is(.flash-action, .flash-inline-link),
+  [data-student-v5] .flash-immersion :is(.flash-control, .flash-action),
+  [data-student-v5] .flash-result-studio .flash-action,
+  [data-student-v5] .hw-photo-actions .hw-primary-action { min-height: var(--sv-primary-touch); }
+  [data-student-v5] .hw-desk-header .hw-math-paper { display: none; }
+  [data-student-v5] .hw-desk .hw-steps { margin-block: .5rem; gap: .28rem; }
+  [data-student-v5] .hw-desk .hw-steps li { padding-inline: .38rem; }
+  [data-student-v5] .ranking-workspace .ranking-overview { gap: 0; }
+  [data-student-v5] .ranking-overview .ranking-personal { padding: .85rem 1rem; }
+  [data-student-v5] .ranking-overview .ranking-position { font-size: 2rem; }
+  [data-student-v5] .sv-install .sv-install-intro { grid-template-columns: minmax(0, 1fr); padding: 1rem; }
+  [data-student-v5] .sv-install .sv-install-intro > svg { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-student-v5] :is(.sv-inbox-filters nav, .sv-assessment-view, .sv-workspace-shortcuts) > :is(a, button) { transition: none; }
+}

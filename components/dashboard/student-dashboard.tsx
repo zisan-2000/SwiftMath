@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { BookMarked, CalendarDays, Flame, Trophy } from "lucide-react";
+import { ArrowUpRight, BookMarked, CalendarDays, Flame, GraduationCap, Trophy } from "lucide-react";
 import type { InstitutePracticeAnalytics } from "@/server/analytics";
 import type { StudentGamificationSummary } from "@/server/student-gamification";
 import type { DashboardHomeworkItem } from "@/server/student-dashboard-homework";
@@ -21,6 +21,7 @@ export interface StudentDashboardProps {
   rank: { rank: number | null; totalQualified: number };
   classPerformance: StudentClassPerformanceHistory;
   nextAction: ReactNode;
+  actionTone?: "exam" | "practice" | "waiting";
   practiceLocked?: boolean;
   actionError?: string | null;
   homework?: DashboardHomeworkItem[];
@@ -31,11 +32,11 @@ function PracticeActivity({ days, streakDays }: { days: InstitutePracticeAnalyti
   const activeDays = days.filter(({ sessions }) => sessions > 0).length;
 
   return (
-    <figure className="atelier-activity" aria-labelledby="atelier-activity-heading">
+    <figure className="atelier-activity" aria-labelledby="atelier-activity-heading" aria-describedby="atelier-activity-period">
       <figcaption className="atelier-section-head">
         <div>
           <h2 id="atelier-activity-heading">Practice activity</h2>
-          <p>Last 7 days · Standard practice</p>
+          <p id="atelier-activity-period">Last 7 days · Standard practice</p>
         </div>
         {activeDays > 0 && (
           <span className="atelier-activity-total"><strong>{activeDays}</strong> active {activeDays === 1 ? "day" : "days"}</span>
@@ -96,10 +97,10 @@ function HomeworkRow({ item }: { item: DashboardHomeworkItem }) {
 
 function HomeworkSummary({ items }: { items: DashboardHomeworkItem[] }) {
   return (
-    <section className="atelier-deadlines" aria-labelledby="atelier-deadlines-heading">
+    <section className="atelier-deadlines" data-urgent={items.some(item => item.tone === "warning") || undefined} aria-labelledby="atelier-deadlines-heading">
       <header className="atelier-section-head">
         <h2 id="atelier-deadlines-heading"><CalendarDays size={18} aria-hidden="true" /> Homework</h2>
-        <Link className="atelier-dashboard-link" href="/student/homework">Open homework</Link>
+        <Link className="atelier-dashboard-link" href="/student/homework">Open homework <ArrowUpRight size={15} aria-hidden="true" /></Link>
       </header>
       {items.length > 0 ? (
         <>
@@ -112,7 +113,7 @@ function HomeworkSummary({ items }: { items: DashboardHomeworkItem[] }) {
           )}
         </>
       ) : (
-        <p className="atelier-empty-copy">Check Homework for assignments, deadlines and teacher feedback.</p>
+        <p className="atelier-empty-copy">No assignments or feedback to show here yet.</p>
       )}
     </section>
   );
@@ -182,7 +183,7 @@ function ClassroomSummary({ history }: { history: StudentClassPerformanceHistory
           <AcademicRecords rows={history.rows.slice(0, 3)} />
           {history.rows.length > 3 && (
             <details className="atelier-dash-disclosure">
-              <summary>View all {history.rows.length} class records</summary>
+          <summary>View all {history.rows.length} class records</summary>
               <AcademicRecords rows={history.rows.slice(3)} />
             </details>
           )}
@@ -202,6 +203,7 @@ export function StudentDashboard({
   rank,
   classPerformance,
   nextAction,
+  actionTone = "practice",
   practiceLocked = false,
   actionError,
   homework = [],
@@ -209,36 +211,33 @@ export function StudentDashboard({
   const firstName = studentName.trim().split(/\s+/)[0] || studentName;
   return (
     <div className="atelier-dashboard" data-dashboard="student">
-      <section className="atelier-welcome" aria-labelledby="atelier-welcome-heading">
-        <div className="atelier-welcome-content">
-          <h2 id="atelier-welcome-heading" title={studentName}>Welcome, {firstName}.</h2>
-          <div id="pending-exam" className="atelier-next-action">
+      <header className="atelier-welcome">
+        <h1 title={studentName}>Welcome, {firstName}.</h1>
+        <div className="atelier-learning-context">
+          <GraduationCap size={17} aria-hidden="true" />
+          <span>{academicLevel ?? "Not assigned"}<span className="sr-only"> · Academic level</span></span>
+          <span>{groupName ?? "No group"}<span className="sr-only"> · Group</span></span>
+        </div>
+      </header>
+      <div className="atelier-dashboard-priorities">
+        <section id="pending-exam" className="atelier-next-action" data-action-tone={actionTone} aria-label="Next learning activity">
+          <div className="atelier-action-content">
             {actionError && <p className="atelier-action-error" role="alert">{actionError}</p>}
             {nextAction}
           </div>
-          <dl className="atelier-learning-identity">
-            <div><dt>Academic level</dt><dd>{academicLevel ?? "Not assigned"}</dd></div>
-            <div><dt>Practice sub-level</dt><dd>{currentLevel ?? "Not assigned"}</dd></div>
-            <div><dt>Group</dt><dd>{groupName ?? "Not assigned"}</dd></div>
-          </dl>
-        </div>
-        <div className="atelier-welcome-art">
-          <MathArtwork artwork="studio" />
-          {gamification.earnedBadgeCount > 0 && (
-            <a className="atelier-dashboard-link atelier-earned-link" href="#atelier-achievements">
-              <Trophy size={16} aria-hidden="true" />{gamification.earnedBadgeCount} {gamification.earnedBadgeCount === 1 ? "badge" : "badges"} earned
-            </a>
-          )}
-        </div>
-      </section>
-      <HomeworkSummary items={homework} />
-      <LearningJourney currentLevel={currentLevel} stats={gamification} locked={practiceLocked} />
-      <div className="atelier-dashboard-insights">
-        <PracticeActivity days={practice.daily} streakDays={gamification.streakDays} />
-        <PracticeSummary practice={practice} rank={rank} />
+          {actionTone === "practice" && <MathArtwork artwork="practice" className="atelier-action-art" />}
+        </section>
+        <HomeworkSummary items={homework} />
       </div>
-      <ClassroomSummary history={classPerformance} />
-      <StudentBadgesPanel badges={gamification.badges} stats={gamification} />
+      <div className="atelier-dashboard-insights">
+        <PracticeSummary practice={practice} rank={rank} />
+        <PracticeActivity days={practice.daily} streakDays={gamification.streakDays} />
+      </div>
+      <LearningJourney currentLevel={currentLevel} stats={gamification} locked={practiceLocked} />
+      <div className="atelier-dashboard-records">
+        <ClassroomSummary history={classPerformance} />
+        <StudentBadgesPanel badges={gamification.badges} stats={gamification} />
+      </div>
     </div>
   );
 }

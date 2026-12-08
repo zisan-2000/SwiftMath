@@ -72,15 +72,15 @@ function TrainingModes({ level, academicLevel, retry, action }: {
             <h3>Standard practice</h3>
             <p>{retry ? "Your last timed attempt did not pass. Try this level again when you're ready." : "Build accuracy in a timed set and work toward your next practice level."}</p>
           </div>
-          <PracticeCenterSubmit mode="standard" retry={retry} />
-        </div>
-        <div className="atelier-training-requirements">
-          <MathArtwork artwork="practice" />
-          <dl>
+          <dl className="atelier-training-rules">
             <div><dt>Questions</dt><dd>{level.questionCount}</dd></div>
             <div><dt>{hasGroupTimer ? "Group timer" : "Time limit"}</dt><dd>{duration(level.effectiveSeconds)}</dd></div>
             <div><dt>Pass target</dt><dd>{level.passAccuracy}%</dd></div>
           </dl>
+          <PracticeCenterSubmit mode="standard" retry={retry} />
+        </div>
+        <div className="atelier-training-requirements" aria-hidden="true">
+          <MathArtwork artwork="practice" />
         </div>
       </section>
 
