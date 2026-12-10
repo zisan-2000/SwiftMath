@@ -32,7 +32,6 @@ export const loadManifestInstituteBrand = cache(
         name: true,
         tagline: true,
         logoUrl: true,
-        primaryColor: true,
       },
     });
 

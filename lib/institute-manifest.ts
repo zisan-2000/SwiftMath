@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 
 import { APP_NAME, APP_TAGLINE, PLATFORM_ICON_URLS } from "@/lib/constants";
-import { DEFAULT_PRIMARY_COLOR, normalizeHexColor } from "@/lib/institute-theme";
+import { PWA_THEME_COLORS } from "@/lib/pwa-theme-color";
 import { roleHomePath } from "@/lib/roles";
 import { Role } from "@/lib/generated/prisma/enums";
 
@@ -11,7 +11,6 @@ export interface InstituteManifestBrand {
   name: string;
   tagline: string | null;
   logoUrl: string | null;
-  primaryColor: string | null;
 }
 
 /** Allowed generated PWA icon sizes. */
@@ -76,7 +75,7 @@ export function iconMimeFromUrl(url: string): string {
 /**
  * Build installable web app manifest.
  *
- * Session-scoped institute branding (name / color / logo) applies only when an
+ * Session-scoped institute branding (name / tagline / logo) applies only when an
  * institute member is signed in. Super Admin and anonymous visitors get the
  * platform defaults. Install branding is snapshotted at install time.
  */
@@ -90,9 +89,6 @@ export function buildWebAppManifest(
   const short_name = branded ? shortManifestName(institute!.name) : "SEFT";
   const description =
     (branded && institute!.tagline?.trim()) || APP_TAGLINE;
-  const theme_color =
-    (branded && normalizeHexColor(institute!.primaryColor ?? "")) ||
-    DEFAULT_PRIMARY_COLOR;
 
   const start_url =
     role != null ? roleHomePath(role) : branded ? "/student" : "/login";
@@ -111,8 +107,8 @@ export function buildWebAppManifest(
     scope: "/",
     display: "standalone",
     orientation: "portrait",
-    background_color: "#f8f7fb",
-    theme_color,
+    background_color: PWA_THEME_COLORS.light,
+    theme_color: PWA_THEME_COLORS.light,
     categories: ["education", "productivity"],
     icons,
   };

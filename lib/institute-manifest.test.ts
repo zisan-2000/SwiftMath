@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import { APP_NAME, APP_TAGLINE } from "@/lib/constants";
-import { DEFAULT_PRIMARY_COLOR } from "@/lib/institute-theme";
 import { Role } from "@/lib/generated/prisma/enums";
 import {
   PLATFORM_MANIFEST_ICONS,
@@ -37,26 +36,29 @@ describe("buildWebAppManifest", () => {
     expect(route.orientation).toBe("portrait");
     expect(route.start_url).toBe("/login");
     expect(route.scope).toBe("/");
-    expect(route.theme_color).toBe(DEFAULT_PRIMARY_COLOR);
+    expect(route.theme_color).toBe("#ffffff");
+    expect(route.background_color).toBe("#ffffff");
     expect(route.icons).toEqual(PLATFORM_MANIFEST_ICONS);
   });
 
-  it("applies institute name, tagline, color, logo, and role start_url", () => {
+  it("applies institute branding and keeps system colors independent of the primary color", () => {
+    const institute = {
+      id: "inst_1",
+      name: "Bright Minds Abacus",
+      tagline: "Practice with us",
+      logoUrl: "https://cdn.example.com/logo.png",
+      primaryColor: "#e11d48",
+    };
     const route = buildWebAppManifest({
-      institute: {
-        id: "inst_1",
-        name: "Bright Minds Abacus",
-        tagline: "Practice with us",
-        logoUrl: "https://cdn.example.com/logo.png",
-        primaryColor: "#e11d48",
-      },
+      institute,
       role: Role.STUDENT,
     });
 
     expect(route.name).toBe("Bright Minds Abacus");
     expect(route.short_name).toBe("Bright");
     expect(route.description).toBe("Practice with us");
-    expect(route.theme_color).toBe("#E11D48");
+    expect(route.theme_color).toBe("#ffffff");
+    expect(route.background_color).toBe("#ffffff");
     expect(route.start_url).toBe("/student");
     expect(route.icons?.[0]?.src).toBe("/api/pwa/institute-icon/inst_1/192");
     expect(route.icons?.some((icon) => icon.purpose === "maskable")).toBe(true);
@@ -69,14 +71,13 @@ describe("buildWebAppManifest", () => {
         name: "SEFT Institute",
         tagline: null,
         logoUrl: null,
-        primaryColor: null,
       },
       role: Role.TEACHER,
     });
 
     expect(route.start_url).toBe("/teacher");
     expect(route.description).toBe(APP_TAGLINE);
-    expect(route.theme_color).toBe(DEFAULT_PRIMARY_COLOR);
+    expect(route.theme_color).toBe("#ffffff");
     expect(route.icons).toEqual(PLATFORM_MANIFEST_ICONS);
   });
 });

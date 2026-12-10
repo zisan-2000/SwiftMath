@@ -8,6 +8,7 @@ import { PwaShell } from "@/components/pwa/pwa-shell";
 import { Toaster } from "@/components/ui/sonner";
 import { AppBackground } from "@/components/ui/app-background";
 import { APP_NAME, APP_TAGLINE, PLATFORM_ICON_URLS } from "@/lib/constants";
+import { PWA_THEME_COLORS } from "@/lib/pwa-theme-color";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -52,8 +53,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f8f7fb" },
-    { media: "(prefers-color-scheme: dark)", color: "#181722" },
+    { media: "(prefers-color-scheme: light)", color: PWA_THEME_COLORS.light },
+    { media: "(prefers-color-scheme: dark)", color: PWA_THEME_COLORS.dark },
   ],
 };
 
