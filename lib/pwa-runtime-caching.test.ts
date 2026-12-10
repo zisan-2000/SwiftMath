@@ -1,9 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { NetworkOnly } from "serwist";
+import { NetworkFirst, NetworkOnly } from "serwist";
 
 import { secureRuntimeCaching } from "@/lib/pwa-runtime-caching";
 
 describe("secureRuntimeCaching", () => {
+  it("requests the current same-origin manifest even when a generic cache rule matches it", () => {
+    const [rule] = secureRuntimeCaching([{ matcher: /.*/, handler: new NetworkFirst() }]);
+    const matcher = rule!.matcher as (ctx: { url: URL; sameOrigin: boolean }) => boolean;
+
+    expect(matcher({ url: new URL("https://example.com/manifest.webmanifest"), sameOrigin: true })).toBe(true);
+    expect(matcher({ url: new URL("https://example.com/manifest.webmanifest?v=2"), sameOrigin: true })).toBe(true);
+    expect(matcher({ url: new URL("https://unrelated.test/manifest.webmanifest"), sameOrigin: false })).toBe(false);
+    expect(rule!.handler).toBeInstanceOf(NetworkOnly);
+  });
+
   it("never caches Flash Anzan pages, results or RSC prefetches across roles", () => {
     const rule = secureRuntimeCaching([])[0]!;
     const matcher = rule.matcher as (ctx: {

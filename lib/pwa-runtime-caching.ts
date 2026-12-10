@@ -2,8 +2,8 @@ import type { RuntimeCaching } from "serwist";
 import { NetworkOnly } from "serwist";
 
 /**
- * Keep authenticated student responses, API, and private playback off the
- * shared device cache. Matches documents and RSC URLs.
+ * Keep the session-aware manifest, authenticated student responses, API, and
+ * private playback off the shared device cache.
  */
 export function secureRuntimeCaching(
   baseCache: RuntimeCaching[],
@@ -12,7 +12,8 @@ export function secureRuntimeCaching(
     {
       matcher: ({ url: { pathname }, sameOrigin }) =>
         sameOrigin &&
-        (pathname.startsWith("/api/") ||
+        (pathname === "/manifest.webmanifest" ||
+          pathname.startsWith("/api/") ||
           pathname.startsWith("/_next/data/") ||
           /^\/(student|account)(?:\/|$)/.test(pathname) ||
           /^\/(teacher|admin)\/flash-anzan(?:\/|$)/.test(pathname)),
