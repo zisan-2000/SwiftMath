@@ -15,6 +15,8 @@ const mocks = vi.hoisted(() => ({
   sync: vi.fn(),
   startExam: vi.fn(),
   startPractice: vi.fn(),
+  mission: vi.fn(),
+  permission: vi.fn(),
 }));
 vi.mock("@/lib/prisma", () => ({
   prisma: {
@@ -35,6 +37,8 @@ vi.mock("@/server/student-page", () => ({
 vi.mock("@/server/analytics", () => ({
   getStudentPracticeAnalytics: mocks.practice,
 }));
+vi.mock("@/server/student-daily-mission", () => ({ findStudentDailyMission: mocks.mission }));
+vi.mock("@/server/permissions", () => ({ can: mocks.permission }));
 vi.mock("@/server/practice", () => ({
   getStudentInProgressSession: mocks.session,
 }));
@@ -92,6 +96,8 @@ beforeEach(() => {
   mocks.gamification.mockResolvedValue({});
   mocks.classes.mockResolvedValue({});
   mocks.homework.mockResolvedValue([]);
+  mocks.mission.mockResolvedValue(null);
+  mocks.permission.mockResolvedValue(true);
   mocks.access.mockResolvedValue({ allowed: true, message: null });
 });
 describe("student dashboard preserves next-action workflow", () => {
@@ -101,6 +107,19 @@ describe("student dashboard preserves next-action workflow", () => {
       mocks.startPractice,
     );
     expect(mocks.startPractice).not.toHaveBeenCalled();
+  });
+  it("withholds start actions when the student lacks the matching permission", async () => {
+    mocks.permission.mockResolvedValue(false);
+    expect((await nextAction()).some((node) => node.type === "form")).toBe(false);
+
+    mocks.exam.mockResolvedValue({
+      id: "exam-a",
+      title: "Scheduled assessment",
+      inProgressSessionId: null,
+      level: { name: "Addition I", passAccuracy: 80 },
+      closesAt: new Date("2026-12-10T08:00:00Z"),
+    });
+    expect((await nextAction()).some((node) => node.type === "form")).toBe(false);
   });
   it("resumes the actual in-progress practice instead of starting another", async () => {
     mocks.session.mockResolvedValue({

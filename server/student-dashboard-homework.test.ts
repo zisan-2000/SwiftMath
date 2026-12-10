@@ -52,4 +52,24 @@ describe("student dashboard homework preview", () => {
     expect(result[1].timing).toMatchObject({ label: "Opens", iso: "2026-12-06T06:00:00.000Z" });
     expect(result[2].timing).toBeNull();
   });
+
+  it("labels a Dhaka same-day deadline and displays feedback only from a teacher-reviewed submission", async () => {
+    findMany
+      .mockResolvedValueOnce([row("today", "2026-12-05T17:59:00Z", "2026-12-05T05:00:00Z")])
+      .mockResolvedValueOnce([
+        {
+          ...row("approved", "2026-12-04T18:00:00Z", "2026-12-04T05:00:00Z"),
+          submissions: [{ status: "APPROVED", teacherComment: "Clear work." }],
+        },
+        {
+          ...row("pending", "2026-12-03T18:00:00Z", "2026-12-03T05:00:00Z"),
+          submissions: [{ status: "SUBMITTED", teacherComment: "Draft note" }],
+        },
+      ]);
+
+    const [due, reviewed, pending] = await getStudentDashboardHomework("student", "institute", now);
+    expect(due).toMatchObject({ status: "Due today", tone: "warning" });
+    expect(reviewed.feedback).toBe("Clear work.");
+    expect(pending.feedback).toBeUndefined();
+  });
 });

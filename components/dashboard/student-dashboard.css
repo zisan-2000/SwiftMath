@@ -86,7 +86,7 @@
   padding-inline-start: .5rem;
 }
 
-.atelier-dashboard-priorities, .atelier-dashboard-insights, .atelier-dashboard-records {
+.atelier-dashboard-priorities, .atelier-dashboard-insights {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
@@ -127,7 +127,6 @@
   border-color: var(--v4-line);
 }
 .atelier-action-content { min-width: 0; }
-.atelier-action-art { display: none; }
 .atelier-next-action .atelier-action-label {
   display: inline-flex;
   align-items: center;
@@ -173,19 +172,6 @@
   outline-color: #e9dcff;
 }
 .atelier-achievements { scroll-margin-top: 5rem; }
-.atelier-streak {
-  display: inline-flex;
-  align-items: center;
-  gap: .35rem;
-  align-self: start;
-  margin-top: .65rem;
-  padding: .35rem .56rem;
-  border-radius: .42rem;
-  background: var(--v4-info);
-  color: var(--v4-action);
-  font-size: .78rem;
-  font-weight: 670;
-}
 
 .atelier-deadlines {
   padding: .6rem clamp(.9rem, 2.5vw, 1.45rem) .75rem;
@@ -345,8 +331,6 @@
   align-items: baseline;
   column-gap: .7rem;
 }
-.atelier-accuracy strong { color: var(--v4-action); font: 650 clamp(2.3rem, 4vw, 3.45rem)/1 var(--v4-number); letter-spacing: -.07em; }
-.atelier-accuracy span { color: var(--v4-muted); font-size: .88rem; }
 .atelier-practice-facts { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .5rem; margin-top: .9rem; }
 .atelier-practice-facts dt,.atelier-class-totals dt { font-size: .77rem; color: var(--v4-muted); overflow-wrap: anywhere; }
 .atelier-practice-facts dd,.atelier-class-totals dd { font: 650 clamp(1rem, 2.5vw, 1.45rem) var(--v4-number); }
@@ -401,14 +385,8 @@
     align-items: stretch;
   }
   .atelier-dashboard .atelier-next-action { min-height: 13.25rem; }
-  .atelier-dashboard .atelier-next-action[data-action-tone="practice"] { grid-template-columns: minmax(0,1fr) minmax(6rem,.55fr); }
-  .atelier-action-art { display: block; width: 140%; max-width: none; margin-inline-start: -28%; pointer-events: none; }
   .atelier-dashboard .atelier-next-action .atelier-action-content :is(form button,.atelier-primary-action) { width: auto; }
 }
-@container (width >= 940px) {
-  .atelier-dashboard-records { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
-}
-.atelier-dashboard-records .atelier-badge-list { grid-template-columns: minmax(0,1fr); }
 @media (width < 64rem) {
   .student-portal [data-student-portal] #main-content:has(.atelier-dashboard) {
     padding-bottom: calc(var(--atelier-dock-size) + 1.4rem);

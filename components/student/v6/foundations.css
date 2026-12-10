@@ -1,0 +1,66 @@
+/* Opt-in foundation. Theme roles inherit the institute's Atelier palette. */
+.student-v6,
+.v6-home {
+  --v6-action: var(--v4-action);
+  --v6-on-action: var(--v4-on-action);
+  --v6-secondary: var(--v4-raised);
+  --v6-accent: var(--v4-on-info);
+  --v6-canvas: var(--v4-canvas);
+  --v6-surface: var(--v4-surface);
+  --v6-text: var(--v4-ink);
+  --v6-muted: var(--v4-muted);
+  --v6-border: var(--v4-line);
+  --v6-focus: var(--v4-focus);
+  --v6-success: var(--v4-mint);
+  --v6-on-success: var(--v4-on-mint);
+  --v6-warning: var(--v4-gold);
+  --v6-on-warning: var(--v4-on-gold);
+  --v6-danger: var(--v4-danger);
+  --v6-on-danger: var(--v4-on-danger);
+  --v6-practice: color-mix(in srgb, var(--v4-brand) 22%, #142c38);
+  --v6-on-practice: #f7fffb;
+  --v6-mascot-body: var(--v4-art-gold);
+  --v6-mascot-accent: var(--v4-art-mint);
+  --v6-mascot-ink: var(--v4-art-frame);
+  --v6-bead-face: #fff0c8;
+  --v6-bead-cheek: #e0947f;
+  --v6-type-display: clamp(1.62rem, 4.3vw, 3.25rem);
+  --v6-type-title: clamp(1.1rem, 2.4vw, 1.45rem);
+  --v6-type-body: .9375rem;
+  --v6-type-small: .8125rem;
+  --v6-bold: 700;
+  --v6-leading-tight: 1.13;
+  --v6-leading-body: 1.5;
+  --v6-space-1: .25rem;
+  --v6-space-2: .5rem;
+  --v6-space-3: .75rem;
+  --v6-space-4: 1rem;
+  --v6-space-5: 1.25rem;
+  --v6-space-6: 1.5rem;
+  --v6-space-8: 2rem;
+  --v6-radius-sm: .625rem;
+  --v6-radius-md: 1rem;
+  --v6-radius-lg: 1.5rem;
+  --v6-shadow-raised: 0 .25rem .85rem color-mix(in srgb, var(--v6-text) 12%, transparent);
+  --v6-icon: 1.125rem;
+  --v6-touch: 2.75rem;
+  --v6-touch-primary: 3rem;
+  --v6-press: var(--v4-press);
+  --v6-feedback: var(--v4-feedback);
+  --v6-reveal: var(--v4-surface-time);
+  --v6-spring: cubic-bezier(.2, .85, .43, 1.15);
+  --v6-layer-panel: 2;
+  --v6-safe-top: env(safe-area-inset-top, 0px);
+  --v6-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --v6-safe-left: env(safe-area-inset-left, 0px);
+  --v6-safe-right: env(safe-area-inset-right, 0px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .student-v6,
+  .v6-home {
+    --v6-press: 0ms;
+    --v6-feedback: 0ms;
+    --v6-reveal: 0ms;
+  }
+}

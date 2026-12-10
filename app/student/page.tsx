@@ -19,6 +19,9 @@ import { syncStudentScheduledExamNotifications } from "@/server/notifications";
 import { loadStudentPageContext } from "@/server/student-page";
 import { startExamAction } from "@/app/student/actions";
 import { formatDhakaDateTime } from "@/lib/homework-schedule";
+import { findStudentDailyMission } from "@/server/student-daily-mission";
+import { can } from "@/server/permissions";
+import { PERMISSIONS } from "@/lib/permissions";
 import { StudentPageShell } from "@/components/student/student-page-shell";
 import { Button } from "@/components/ui/button";
 import { InstallAppButton } from "@/components/pwa/install-app-button";
@@ -67,6 +70,9 @@ export default async function StudentDashboardPage({
     gamification,
     classPerformance,
     homework,
+    missionResult,
+    mayStartPractice,
+    mayStartExam,
   ] = await Promise.all([
     prisma.user.findUnique({
       where: { id: user.id },
@@ -83,6 +89,9 @@ export default async function StudentDashboardPage({
     getStudentGamificationSummary(user.id),
     getOwnClassPerformanceHistory(user.id, user.instituteId),
     getStudentDashboardHomework(user.id, user.instituteId, now),
+    findStudentDailyMission(user.id, user.instituteId, now),
+    can(user, PERMISSIONS.STUDENT_PRACTICE_START),
+    can(user, PERMISSIONS.STUDENT_EXAM_START),
   ]);
 
   const showPracticeInProgress =
@@ -97,7 +106,8 @@ export default async function StudentDashboardPage({
   const startAccess = !pendingExam && !showPracticeInProgress && profile?.currentLevel
     ? await checkStudentLevelAccess(user.id, user.instituteId, profile.currentLevel.id)
     : null;
-  const actionTone = pendingExam ? "exam" : !profile?.currentLevel || startAccess?.allowed === false ? "waiting" : "practice";
+  const practiceUnavailable = startAccess?.allowed === false || !mayStartPractice;
+  const actionTone = pendingExam ? "exam" : showPracticeInProgress || (profile?.currentLevel && !practiceUnavailable) ? "practice" : "waiting";
 
   const nextAction = pendingExam ? (
     <>
@@ -132,11 +142,13 @@ export default async function StudentDashboardPage({
             Resume practice
           </Link>
         </Button>
-      ) : (
+      ) : mayStartExam ? (
         <form action={startExamAction}>
           <input type="hidden" name="scheduledExamId" value={pendingExam.id} />
           <StartExamButton />
         </form>
+      ) : (
+        <p className="atelier-action-note">Ask your teacher for access to start this exam.</p>
       )}
     </>
   ) : showPracticeInProgress && pendingSession ? (
@@ -159,11 +171,11 @@ export default async function StudentDashboardPage({
         </Link>
       </Button>
     </>
-  ) : startAccess && !startAccess.allowed ? (
+  ) : profile?.currentLevel && practiceUnavailable ? (
     <>
       <p className="atelier-action-label"><LockKeyhole size={14} aria-hidden="true" /> Practice locked</p>
       <h2>{profile?.currentLevel?.name}</h2>
-      <p>{startAccess.message ?? "Ask your teacher about your next practice step."}</p>
+      <p>{startAccess?.message ?? "Ask your teacher about access to Standard Practice."}</p>
       <Link href="/student/practice" className="atelier-dashboard-link">View practice options</Link>
     </>
   ) : profile?.currentLevel ? (
@@ -210,6 +222,9 @@ export default async function StudentDashboardPage({
         practiceLocked={startAccess?.allowed === false}
         actionError={examErrorMessage}
         homework={homework}
+        missionResult={missionResult}
+        canWorkOnMission={actionTone === "practice" && (!pendingSession || pendingSession.mode === PracticeMode.STANDARD)}
+        now={now}
       />
       <div className="sv-dashboard-utility">
         <InstallAppButton appName={institute?.name ?? APP_NAME} size="sm" />

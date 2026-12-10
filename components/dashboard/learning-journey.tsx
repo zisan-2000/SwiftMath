@@ -19,6 +19,7 @@ export function LearningJourney({
       label: stats.passedCount ? "First pass, earned" : "Your first pass",
       detail: stats.passedCount ? `${stats.passedCount} standard practices passed` : "Pass a standard practice set",
       caption: "Milestone",
+      preview: "First pass",
       state: stats.passedCount ? "earned" : "waiting",
       Icon: stats.passedCount ? Check : Flag,
     },
@@ -26,13 +27,15 @@ export function LearningJourney({
       label: currentLevel ?? "No sub-level assigned yet",
       detail: locked ? "See the requirements in Practice" : currentLevel ? "Current practice sub-level" : "Your teacher chooses your starting point",
       caption: locked ? "Locked" : currentLevel ? "You are here" : "Starting point",
+      preview: currentLevel ? "Practice level" : "Starting point",
       state: locked || !currentLevel ? "waiting" : "current",
       Icon: locked ? LockKeyhole : Layers,
     },
     {
       label: goal?.label ?? "Collection complete",
-      detail: goal?.description ?? "All current achievement badges earned",
-      caption: "Next milestone",
+      detail: goal ? "Next badge to work toward" : "All current achievement badges earned",
+      caption: "Achievement goal",
+      preview: goal ? "Badge goal" : "All badges",
       state: goal ? "next" : "earned",
       Icon: goal ? Flag : Star,
     },
@@ -43,19 +46,34 @@ export function LearningJourney({
         <h2 id="learning-path-title">Your learning path</h2>
         <Link className="atelier-dashboard-link" href="/student/practice">Practice space</Link>
       </header>
-      <ol className="atelier-milestones">
-        {milestones.map(({ label, detail, caption, state, Icon }) => (
-          <li key={caption} data-state={state}>
-            <span className="atelier-milestone-symbol"><Icon size={18} aria-hidden="true" /></span>
-            <div>
-              <span className="atelier-milestone-caption">{caption}</span>
-              <h3>{label}</h3>
-              <p>{detail}</p>
-            </div>
+      <p className="v6-journey-current">
+        <span>Practice sub-level</span> <strong>{currentLevel ?? "No sub-level assigned yet"}</strong>
+        {locked && <span> · Locked</span>}
+      </p>
+      <ol className="v6-journey-preview" aria-hidden="true">
+        {milestones.map(({ Icon, preview, state }) => (
+          <li key={preview} data-state={state}>
+            <span><Icon size={16} /></span>
+            <small>{preview}</small>
           </li>
         ))}
       </ol>
-      <p className="atelier-academic-note">Academic level changes are always set by your teacher.</p>
+      <details className="atelier-dash-disclosure">
+        <summary>View milestones</summary>
+        <ol className="atelier-milestones">
+          {milestones.map(({ label, detail, caption, state, Icon }) => (
+            <li key={caption} data-state={state}>
+              <span className="atelier-milestone-symbol"><Icon size={18} aria-hidden="true" /></span>
+              <div>
+                <span className="atelier-milestone-caption">{caption}</span>
+                <h3>{label}</h3>
+                <p>{detail}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+        <p className="atelier-academic-note">Academic level changes are always set by your teacher.</p>
+      </details>
     </section>
   );
 }

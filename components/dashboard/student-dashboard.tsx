@@ -1,15 +1,18 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { ArrowUpRight, BookMarked, CalendarDays, Flame, GraduationCap, Trophy } from "lucide-react";
+import { ArrowUpRight, BookMarked, CalendarDays, ChartNoAxesColumnIncreasing, Flame, GraduationCap, Trophy } from "lucide-react";
 import type { InstitutePracticeAnalytics } from "@/server/analytics";
 import type { StudentGamificationSummary } from "@/server/student-gamification";
 import type { DashboardHomeworkItem } from "@/server/student-dashboard-homework";
 import type { StudentClassPerformanceHistory } from "@/components/class-performance-history";
-import { StudentBadgesPanel } from "@/components/student/student-badges-panel";
-import { MathArtwork } from "@/components/student/v4/illustrations";
+import { BadgeShelf, StudentBadgesPanel } from "@/components/student/student-badges-panel";
 import { VBadge } from "@/components/student/v4/primitives";
+import { BeadMascot, type BeadMood } from "@/components/student/v6/bead-mascot";
+import { DailyMission } from "@/components/student/v6/daily-mission";
+import { ProgressRing } from "@/components/student/v6/progress-ring";
 import { LearningJourney } from "./learning-journey";
 import "./student-dashboard.css";
+import "@/components/student/v6/home.css";
 
 export interface StudentDashboardProps {
   studentName: string;
@@ -25,9 +28,18 @@ export interface StudentDashboardProps {
   practiceLocked?: boolean;
   actionError?: string | null;
   homework?: DashboardHomeworkItem[];
+  missionResult?: { id: string; leveledUp: boolean } | null;
+  canWorkOnMission?: boolean;
+  now?: Date;
 }
 
-function PracticeActivity({ days, streakDays }: { days: InstitutePracticeAnalytics["daily"]; streakDays: number }) {
+const greetingHour = new Intl.DateTimeFormat("en-GB", {
+  hour: "numeric",
+  hourCycle: "h23",
+  timeZone: "Asia/Dhaka",
+});
+
+function PracticeActivity({ days }: { days: InstitutePracticeAnalytics["daily"] }) {
   const peak = Math.max(1, ...days.map(({ sessions }) => sessions));
   const activeDays = days.filter(({ sessions }) => sessions > 0).length;
 
@@ -42,9 +54,6 @@ function PracticeActivity({ days, streakDays }: { days: InstitutePracticeAnalyti
           <span className="atelier-activity-total"><strong>{activeDays}</strong> active {activeDays === 1 ? "day" : "days"}</span>
         )}
       </figcaption>
-      {streakDays > 0 && (
-        <span className="atelier-streak"><Flame size={17} aria-hidden="true" />{streakDays}-day practice streak</span>
-      )}
       {activeDays > 0 ? (
         <>
           <div className="atelier-activity-legend" aria-hidden="true"><span>Finished</span><span>Passed</span></div>
@@ -89,6 +98,7 @@ function HomeworkRow({ item }: { item: DashboardHomeworkItem }) {
         {item.timing && (
           <p>{item.timing.label} <time dateTime={item.timing.iso}>{item.timing.text}</time></p>
         )}
+        {item.feedback && <p className="v6-homework-feedback"><b>Teacher feedback</b> · {item.feedback}</p>}
       </div>
       <VBadge tone={item.tone}>{item.status}</VBadge>
     </li>
@@ -126,8 +136,11 @@ function PracticeSummary({ practice, rank }: Pick<StudentDashboardProps, "practi
         <div><h2 id="atelier-performance-heading">Practice performance</h2><p>Last 7 days · Standard practice</p></div>
       </header>
       <div className="atelier-accuracy">
-        <strong>{practice.totalSessions ? `${practice.avgAccuracy}%` : "—"}</strong>
-        <span>Average accuracy</span>
+        {practice.totalSessions > 0 && <ProgressRing label="Average accuracy" value={practice.avgAccuracy} />}
+        <div>
+          <strong>{practice.totalSessions ? "Average accuracy" : "Your first set starts here"}</strong>
+          {!practice.totalSessions && <p>Finish a Standard Practice set to see your accuracy.</p>}
+        </div>
       </div>
       <dl className="atelier-practice-facts">
         <div><dt>Finished attempts</dt><dd>{practice.totalSessions}</dd></div>
@@ -183,7 +196,7 @@ function ClassroomSummary({ history }: { history: StudentClassPerformanceHistory
           <AcademicRecords rows={history.rows.slice(0, 3)} />
           {history.rows.length > 3 && (
             <details className="atelier-dash-disclosure">
-          <summary>View all {history.rows.length} class records</summary>
+              <summary>View all {history.rows.length} class records</summary>
               <AcademicRecords rows={history.rows.slice(3)} />
             </details>
           )}
@@ -207,17 +220,28 @@ export function StudentDashboard({
   practiceLocked = false,
   actionError,
   homework = [],
+  missionResult = null,
+  canWorkOnMission = false,
+  now = new Date(),
 }: StudentDashboardProps) {
   const firstName = studentName.trim().split(/\s+/)[0] || studentName;
+  const hour = Number(greetingHour.format(now));
+  const greeting = hour < 5 ? "Welcome" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+  const mood: BeadMood = actionTone === "exam" ? "thinking"
+    : missionResult?.leveledUp ? "level-up"
+    : missionResult ? "complete"
+    : actionTone === "waiting" ? "encouraging" : "greeting";
+
   return (
-    <div className="atelier-dashboard" data-dashboard="student">
+    <div className="atelier-dashboard v6-home" data-dashboard="student">
       <header className="atelier-welcome">
-        <h1 title={studentName}>Welcome, {firstName}.</h1>
+        <h1 title={studentName}>{greeting}, {firstName}.</h1>
         <div className="atelier-learning-context">
           <GraduationCap size={17} aria-hidden="true" />
           <span>{academicLevel ?? "Not assigned"}<span className="sr-only"> · Academic level</span></span>
           <span>{groupName ?? "No group"}<span className="sr-only"> · Group</span></span>
         </div>
+        {gamification.streakDays > 0 && <p className="v6-welcome-streak"><Flame aria-hidden="true" /> {gamification.streakDays}-day practice streak</p>}
       </header>
       <div className="atelier-dashboard-priorities">
         <section id="pending-exam" className="atelier-next-action" data-action-tone={actionTone} aria-label="Next learning activity">
@@ -225,19 +249,33 @@ export function StudentDashboard({
             {actionError && <p className="atelier-action-error" role="alert">{actionError}</p>}
             {nextAction}
           </div>
-          {actionTone === "practice" && <MathArtwork artwork="practice" className="atelier-action-art" />}
+          <BeadMascot mood={mood} />
         </section>
         <HomeworkSummary items={homework} />
       </div>
+      <DailyMission resultId={missionResult?.id ?? null} canPractise={canWorkOnMission} />
       <div className="atelier-dashboard-insights">
         <PracticeSummary practice={practice} rank={rank} />
-        <PracticeActivity days={practice.daily} streakDays={gamification.streakDays} />
+        <div className="v6-progress-details">
+          <details className="v6-home-disclosure">
+            <summary><ChartNoAxesColumnIncreasing aria-hidden="true" /> Daily practice activity</summary>
+            <PracticeActivity days={practice.daily} />
+          </details>
+          <LearningJourney currentLevel={currentLevel} stats={gamification} locked={practiceLocked} />
+          <details className="v6-home-disclosure v6-achievement-showcase">
+            <summary>
+              <Trophy aria-hidden="true" />
+              <span className="v6-achievement-summary">
+                <strong>Achievements</strong>
+                <span>{gamification.earnedBadgeCount} of {gamification.badges.length} earned</span>
+                <BadgeShelf badges={gamification.badges} />
+              </span>
+            </summary>
+            <StudentBadgesPanel badges={gamification.badges} stats={gamification} />
+          </details>
+        </div>
       </div>
-      <LearningJourney currentLevel={currentLevel} stats={gamification} locked={practiceLocked} />
-      <div className="atelier-dashboard-records">
-        <ClassroomSummary history={classPerformance} />
-        <StudentBadgesPanel badges={gamification.badges} stats={gamification} />
-      </div>
+      <ClassroomSummary history={classPerformance} />
     </div>
   );
 }

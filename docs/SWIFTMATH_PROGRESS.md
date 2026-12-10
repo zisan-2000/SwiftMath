@@ -16,3 +16,8 @@
 
 - **Student Mobile Experience** · Student navigation, Practice Focus mode, Homework, Ranking ও Settings-এর implementation এবং স্থানীয় QA evidence প্রস্তুত। ১২টি screen-এর ৩০০টি responsive case ও ২৪টি axe scan সম্পন্ন। Final physical-device, Linux runtime এবং stakeholder review release checklist-এ আছে। [V5 implementation report](STUDENT_V5_WORLD_CLASS_MOBILE_EXPERIENCE_REPORT_BN.md) · [Before/after gallery](../.data/student-v5/index.html)
 - **Student Dashboard refinement** · মূল Exam বা Practice action ও Homework সামনে আনা হয়েছে। Authenticated comparison-এ ৩৯০ px-এ Resume action ১৩৬ px ওপরে এসেছে। [Dashboard gallery](../.data/student-home-mobile/index.html)
+
+## SwiftMath V6
+
+- **Phase 01** · Student Home-এ opt-in design tokens, Bead companion, saved-result ভিত্তিক Daily Mission ও optional progress details আছে। [Report](STUDENT_V6_PHASE_01_REPORT_BN.md) · [Before/after gallery](../.data/student-v6/index.html)
+- **Phase 01.1** · তিনটি authenticated design study তুলনা করে Premium Mathematics composition, expressive Bead ও milestone/badge preview বাস্তবায়ন হয়েছে। Browser evidence ও recordings stakeholder visual review-এর জন্য প্রস্তুত। [Audit](STUDENT_V6_PHASE_01_1_VISUAL_AUDIT_BN.md) · [Gallery](../.data/student-v6-polish/index.html)

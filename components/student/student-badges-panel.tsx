@@ -20,6 +20,18 @@ const BADGE_ICONS: Record<StudentBadge["id"], LucideIcon> = {
   "hot-streak": Flame,
   "weekly-warrior": Award,
 };
+
+export function BadgeShelf({ badges }: { badges: StudentBadge[] }) {
+  return (
+    <span className="v6-badge-shelf" aria-hidden="true">
+      {badges.map(badge => {
+        const Icon = BADGE_ICONS[badge.id];
+        return <span key={badge.id} data-earned={badge.earned}><Icon /></span>;
+      })}
+    </span>
+  );
+}
+
 export function StudentBadgesPanel({
   badges,
   stats,
@@ -58,7 +70,7 @@ export function StudentBadgesPanel({
               </span>
               <div>
                 <h3>{badge.label}</h3>
-                <details className="atelier-dash-disclosure">
+                <details className="atelier-dash-disclosure atelier-badge-detail">
                   <summary>
                     {badge.earned ? "View achievement" : "How to earn"}
                     <span className="sr-only"> · {badge.label}</span>

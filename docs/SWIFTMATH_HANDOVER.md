@@ -2,6 +2,10 @@
 
 ## বর্তমান অবস্থান
 
+- SwiftMath V6 Phase 01.1-এর Student Home polish, তিনটি local design study ও production-build evidence প্রস্তুত। নতুন rendering ও CSS `/student`-এ scoped। Phase 02 শুরু করার আগে stakeholder-এর visual review বাকি। [Visual audit ও recordings](STUDENT_V6_PHASE_01_1_VISUAL_AUDIT_BN.md)
+
+- SwiftMath V6 Phase 01-এর scope `/student` ও opt-in design foundation। Daily Mission নিজস্ব Standard Practice-এর `COMPLETED` result ও Dhaka day থেকে আসে। Review করা assignment-এ dashboard থেকে feedback preview পাওয়া যায়। Local QA evidence ও release follow-up V6 report-এ আছে। [V6 Phase 01 report](STUDENT_V6_PHASE_01_REPORT_BN.md)
+
 - SwiftMath V5 Student Mobile Experience-এর local implementation ও QA report প্রস্তুত। V5 শুরুর `main` HEAD `ae47b4017f7430452f1624cbe87cbb509da58835`। Student settings, notification inbox, Homework navigation এবং Standard Practice-এর optional Focus mode নিজ নিজ existing server rules ব্যবহার করে। [V5 report](STUDENT_V5_WORLD_CLASS_MOBILE_EXPERIENCE_REPORT_BN.md) · [Before/after gallery](../.data/student-v5/index.html)
 
 - Repository branch `main`। Phase 04 closeout শুরুর HEAD `c984115c38d5556fb75da4c6f4085722b48a4c5d`।
