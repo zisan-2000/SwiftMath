@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createHash } from "node:crypto";
 import sharp from "sharp";
 import {
+  confirmHomeworkUpload,
   homeworkUploadRequest,
   prepareHomeworkPhoto,
 } from "@/lib/homework-upload-client";
@@ -89,6 +90,33 @@ describe("mobile homework uploader request handling", () => {
     await homeworkUploadRequest("/api/student/homework/uploads/example", {});
     expect(fetcher.mock.calls[0][1].body).toBe("{}");
     expect(fetcher.mock.calls[0][1].cache).toBe("no-store");
+  });
+  it("reconciles a lost finalize response with the server's completed ticket", async () => {
+    const fetcher = vi.fn()
+      .mockRejectedValueOnce(new TypeError("Connection lost"))
+      .mockResolvedValueOnce(Response.json({ completedSubmissionId: "saved" }));
+    vi.stubGlobal("fetch", fetcher);
+
+    await expect(confirmHomeworkUpload("ticket", new AbortController().signal)).resolves.toEqual({ submissionId: "saved" });
+    expect(fetcher.mock.calls.map(([path, options]) => [path, options.method])).toEqual([
+      ["/api/student/homework/uploads/ticket", "POST"],
+      ["/api/student/homework/uploads/ticket", "GET"],
+    ]);
+  });
+  it("keeps an unconfirmed result retryable without reporting a successful save", async () => {
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce(Response.json({ error: "Storage unavailable" }, { status: 503 }))
+      .mockResolvedValueOnce(Response.json({ completedSubmissionId: null }));
+    vi.stubGlobal("fetch", fetcher);
+
+    await expect(confirmHomeworkUpload("ticket", new AbortController().signal)).rejects.toMatchObject({ status: 503 });
+  });
+  it("preserves an authoritative rejection without probing the ticket again", async () => {
+    const fetcher = vi.fn().mockResolvedValue(Response.json({ code: "PHOTO_NOT_READY" }, { status: 409 }));
+    vi.stubGlobal("fetch", fetcher);
+
+    await expect(confirmHomeworkUpload("ticket", new AbortController().signal)).rejects.toMatchObject({ code: "PHOTO_NOT_READY" });
+    expect(fetcher).toHaveBeenCalledTimes(1);
   });
   it("uses opt-in 2400px / JPEG 94% compression, reports exact bytes and releases the bitmap", async () => {
     const jpeg = await sharp({

@@ -6,6 +6,7 @@ import { HomeworkUploadError } from "@/lib/homework-upload";
 const mocks = vi.hoisted(() => ({
   request: vi.fn(),
   prepare: vi.fn(),
+  inspect: vi.fn(),
   upload: vi.fn(),
   refresh: vi.fn(),
 }));
@@ -15,6 +16,9 @@ vi.mock("next/navigation", () => ({
 vi.mock("@vercel/blob/client", () => ({ upload: mocks.upload }));
 vi.mock("@/lib/homework-upload-client", () => ({
   homeworkUploadRequest: mocks.request,
+  confirmHomeworkUpload: (id: string, signal: AbortSignal) =>
+    mocks.request(`/api/student/homework/uploads/${id}`, {}, signal),
+  inspectHomeworkPhoto: mocks.inspect,
   prepareHomeworkPhoto: mocks.prepare,
   uploadLocalPhoto: vi.fn(),
 }));
@@ -48,15 +52,17 @@ describe("homework uploader mobile recovery UI", () => {
           kind: "FIRST",
           expectationId: "synthetic-expectation",
           studentId: "synthetic-student",
+          showTimer: true,
         }),
       ),
     );
   };
-  const file = async () => {
+  const file = async (name = "photo.jpg") => {
     await act(async () => {
       const input = host.querySelector<HTMLInputElement>('input[type="file"]')!;
       Object.defineProperty(input, "files", {
-        value: [new File(["synthetic"], "photo.jpg", { type: "image/jpeg" })],
+        configurable: true,
+        value: [new File(["synthetic"], name, { type: "image/jpeg" })],
       });
       input.dispatchEvent(new Event("change", { bubbles: true }));
     });
@@ -82,6 +88,7 @@ describe("homework uploader mobile recovery UI", () => {
       file: new File(["synthetic"], "photo.jpg", { type: "image/jpeg" }),
       sha256: ticket.sha256,
     });
+    mocks.inspect.mockResolvedValue("image/jpeg");
     mocks.upload.mockResolvedValue({});
   });
   afterEach(async () => {
@@ -143,6 +150,25 @@ describe("homework uploader mobile recovery UI", () => {
     expect(host.querySelector("figure")).toBeNull();
     expect(mocks.refresh).not.toHaveBeenCalled();
   });
+  it("keeps the newer selection when an earlier validation resolves later", async () => {
+    const original = deferred();
+    mocks.inspect.mockReturnValueOnce(original.promise).mockResolvedValue("image/jpeg");
+    await mount();
+    await file("old.jpg");
+    await file("new.jpg");
+    await act(async () => original.resolve("image/jpeg"));
+    expect(host.querySelector("figcaption")?.textContent).toContain("new.jpg");
+    expect(host.querySelector("figcaption")?.textContent).not.toContain("old.jpg");
+    expect(mocks.request).not.toHaveBeenCalled();
+  });
+  it("gives an accessible fallback picker and rejects unsupported selections before creating a ticket", async () => {
+    mocks.inspect.mockRejectedValueOnce(new HomeworkUploadError("IMAGE_FORMAT", "Choose a supported photo."));
+    await mount();
+    expect([...host.querySelectorAll("button")].some(button => button.textContent?.includes("Choose from gallery"))).toBe(true);
+    await file();
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain("Choose a supported photo.");
+    expect(mocks.request).not.toHaveBeenCalled();
+  });
   it("recovers a lost upload acknowledgement without transferring the photo twice", async () => {
     mocks.request
       .mockResolvedValueOnce(ticket)
@@ -168,6 +194,74 @@ describe("homework uploader mobile recovery UI", () => {
     expect(host.textContent).toContain("First photo saved.");
     expect(mocks.upload).not.toHaveBeenCalled();
     expect(mocks.prepare).not.toHaveBeenCalled();
+  });
+  it("checks a previous upload again when connectivity returns and confirms a committed receipt without another write", async () => {
+    sessionStorage.setItem(key, ticket.id);
+    mocks.request
+      .mockRejectedValueOnce(new TypeError("Network unavailable"))
+      .mockResolvedValueOnce({ ...ticket, completedSubmissionId: "already-saved" });
+    await mount();
+    expect(host.textContent).toContain("previous upload status is unavailable");
+    expect(host.textContent).not.toContain("First photo saved");
+
+    await act(async () => window.dispatchEvent(new Event("online")));
+
+    expect(mocks.request.mock.calls).toHaveLength(2);
+    expect(mocks.request.mock.calls.every(([path, body]) =>
+      path === `/api/student/homework/uploads/${ticket.id}` && body === undefined
+    )).toBe(true);
+    expect(host.textContent).toContain("First photo saved. Timer started.");
+    expect(mocks.upload).not.toHaveBeenCalled();
+    expect(mocks.refresh).toHaveBeenCalledOnce();
+    expect(sessionStorage.getItem(key)).toBeNull();
+  });
+  it("removes the leave warning after the selected photo is discarded", async () => {
+    await mount();
+    await file();
+    const before = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(before);
+    expect(before.defaultPrevented).toBe(true);
+    expect(host.querySelector("form[data-homework-upload-pending]")).not.toBeNull();
+    expect(host.textContent).toContain("choose the same photo again");
+
+    const remove = [...host.querySelectorAll("button")].find((button) => button.textContent?.includes("Remove photo"));
+    await act(async () => remove!.click());
+    const after = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(after);
+    expect(after.defaultPrevented).toBe(false);
+    expect(host.querySelector("form[data-homework-upload-pending]")).toBeNull();
+  });
+  it("starts an explicit retry without waiting for a background lookup of a known ticket", async () => {
+    const lookup = deferred();
+    sessionStorage.setItem(key, ticket.id);
+    mocks.request
+      .mockResolvedValueOnce(ticket)
+      .mockReturnValueOnce(lookup.promise)
+      .mockResolvedValueOnce({ submissionId: "saved" });
+    await mount();
+    await act(async () => window.dispatchEvent(new Event("pageshow")));
+    const signal = mocks.request.mock.calls[1][2] as AbortSignal;
+    expect(signal.aborted).toBe(false);
+    await submit();
+    expect(signal.aborted).toBe(true);
+    expect(host.textContent).toContain("First photo saved. Timer started.");
+    await act(async () => lookup.resolve(ticket));
+    expect(mocks.refresh).toHaveBeenCalledOnce();
+  });
+  it("cancels an in-app navigation when the student chooses to keep the selected photo", async () => {
+    await mount();
+    await file();
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    const link = document.body.appendChild(document.createElement("a"));
+    link.href = "/student";
+    try {
+      expect(link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }))).toBe(false);
+      expect(confirm).toHaveBeenCalledOnce();
+      expect(host.querySelector("figure")).not.toBeNull();
+    } finally {
+      link.remove();
+      confirm.mockRestore();
+    }
   });
   it("retains the recovery ticket and shows sign-in instructions after session expiry", async () => {
     sessionStorage.setItem(key, ticket.id);

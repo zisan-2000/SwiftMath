@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { SerwistProvider } from "@serwist/turbopack/react";
 
 import { SERVICE_WORKER_PATH, shouldRegisterServiceWorker } from "@/lib/pwa";
@@ -12,12 +12,24 @@ import { PwaInstallProvider } from "@/components/pwa/pwa-install-provider";
  * so user-specific routes are not prefetched into Cache Storage.
  */
 export function PwaShell({ children }: { children: ReactNode }) {
+  useEffect(() => {
+    function reloadOnReconnect() {
+      // A full reload discards the photo held in memory and cancels receipt recovery.
+      if (!document.querySelector("form[data-homework-upload-pending]")) {
+        window.location.reload();
+      }
+    }
+    window.addEventListener("online", reloadOnReconnect);
+    return () => window.removeEventListener("online", reloadOnReconnect);
+  }, []);
+
   return (
     <PwaInstallProvider>
       <SerwistProvider
         swUrl={SERVICE_WORKER_PATH}
         disable={!shouldRegisterServiceWorker()}
         cacheOnNavigation={false}
+        reloadOnOnline={false}
       >
         {children}
       </SerwistProvider>

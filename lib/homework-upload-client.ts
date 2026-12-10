@@ -5,9 +5,10 @@ import {
   MAX_HOMEWORK_PHOTO_BYTES,
   MAX_HOMEWORK_PHOTO_PIXELS,
   homeworkUploadMessage,
+  type HomeworkUploadTicket,
 } from "./homework-upload";
 
-export async function prepareHomeworkPhoto(file: File, reduce: boolean) {
+export async function inspectHomeworkPhoto(file: File) {
   if (!file.size)
     throw new HomeworkUploadError("IMAGE_EMPTY", "Choose a photo first.");
   const type = homeworkPhotoType(
@@ -23,6 +24,11 @@ export async function prepareHomeworkPhoto(file: File, reduce: boolean) {
       "IMAGE_SIZE",
       "This photo is too large. Use a lower camera resolution.",
     );
+  return type;
+}
+
+export async function prepareHomeworkPhoto(file: File, reduce: boolean) {
+  const type = await inspectHomeworkPhoto(file);
   let result = new File([file], `homework.${HOMEWORK_PHOTO_TYPES[type]}`, {
     type,
   });
@@ -124,6 +130,24 @@ export async function homeworkUploadRequest<T>(
       response.status,
     );
   return result as T;
+}
+
+/** A failed response may have arrived after the transaction was committed. */
+export async function confirmHomeworkUpload(id: string, signal: AbortSignal) {
+  const url = `/api/student/homework/uploads/${id}`;
+  try {
+    return await homeworkUploadRequest<{ submissionId: string }>(url, {}, signal);
+  } catch (cause) {
+    if (signal.aborted || (cause instanceof HomeworkUploadError && cause.status > 0 && cause.status < 500)) {
+      throw cause;
+    }
+
+    const saved = await homeworkUploadRequest<Pick<HomeworkUploadTicket, "completedSubmissionId">>(
+      url, undefined, signal,
+    ).catch(() => null);
+    if (saved?.completedSubmissionId) return { submissionId: saved.completedSubmissionId };
+    throw cause;
+  }
 }
 export function uploadLocalPhoto(
   id: string,

@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowDown, BookOpen, CalendarDays, Camera, Check, ChevronDown, ClipboardList, SlidersHorizontal } from "lucide-react";
+import { BookOpen, CalendarDays, Camera, Check, ChevronDown, ClipboardList, LockKeyhole, SlidersHorizontal } from "lucide-react";
 
 import { HomeworkPhotoUpload } from "@/components/homework/homework-photo-upload";
+import { HomeworkPhotoViewer } from "@/components/homework/homework-photo-viewer";
 import { HomeworkDeadline, HomeworkLiveTimer } from "@/components/student/homework-live-timer";
 import { StudentPageShell } from "@/components/student/student-page-shell";
 import { Button } from "@/components/ui/button";
@@ -55,9 +56,8 @@ function DhakaTime({ date }: { date: Date }) {
 
 function PhotoLink({ attempt, kind }: { attempt: Attempt; kind: "first" | "final" }) {
   return (
-    <a href={`/api/homework/photos/${attempt.id}/${kind}`} target="_blank" rel="noreferrer">
-      {kind === "first" ? "View first photo" : "View final photo"}<span className="sr-only"> (opens in a new tab)</span>
-    </a>
+    <HomeworkPhotoViewer submissionId={attempt.id} kind={kind} studentName="Your homework"
+      label={kind === "first" ? "View first photo" : "View final photo"} />
   );
 }
 
@@ -93,38 +93,36 @@ function AssignmentDesk({ row, now, mayUpload, studentId, featured = false }: {
     <div className="hw-desk">
       <header className="hw-desk-header">
         <div className="hw-desk-heading">
-          <p className="hw-help">{row.academicLevelNameSnapshot ?? "Academic level unassigned"}</p>
           {featured && <h2 id={`assignment-${row.id}`}>{occurrence.schedule.title}</h2>}
-          <StatusLabel status={statusFor(row, now)} />
+          <div className="hw-assignment-meta">
+            <StatusLabel status={statusFor(row, now)} />
+            {row.academicLevelNameSnapshot && <span className="hw-help">{row.academicLevelNameSnapshot}</span>}
+          </div>
         </div>
-        {featured && <div className="hw-math-paper" aria-hidden="true"><span>28 + 16</span><span>− 9 = 35</span></div>}
-        <div className="hw-deadline">
-          <strong>Due</strong> <DhakaTime date={occurrence.dueAt} />
+        <div className="hw-deadline" data-late={late || undefined}>
+          <CalendarDays size={16} aria-hidden="true" />
+          <span><strong>Due </strong><DhakaTime date={occurrence.dueAt} /></span>
           {featured && <HomeworkDeadline remainingMs={occurrence.dueAt.getTime() - now.getTime()} />}
         </div>
       </header>
       <ol className="hw-steps" aria-label="Submission steps">
-        <li data-complete={finalStep || undefined} aria-current={!finalStep ? "step" : undefined}>
+        <li data-complete={finalStep || undefined} aria-current={!finalStep && mayUpload ? "step" : undefined}>
           {finalStep ? <Check size={16} aria-hidden="true" /> : <Camera size={16} aria-hidden="true" />}
-          {finalStep ? "First photo saved" : "First photo"}
+          <span>First photo<small>{finalStep ? "Saved" : mayUpload ? "Current" : "Unavailable"}</small></span>
         </li>
-        <li aria-current={finalStep ? "step" : undefined}><Camera size={16} aria-hidden="true" /> Final photo</li>
-        <li><ClipboardList size={16} aria-hidden="true" /> Teacher review</li>
+        <li aria-current={finalStep && mayUpload ? "step" : undefined}>
+          {finalStep && mayUpload ? <Camera size={16} aria-hidden="true" /> : <LockKeyhole size={16} aria-hidden="true" />}
+          <span>Final photo<small>{finalStep && mayUpload ? "Current" : "Locked"}</small></span>
+        </li>
+        <li>
+          <ClipboardList size={16} aria-hidden="true" />
+          <span>Teacher review<small>After submission</small></span>
+        </li>
       </ol>
       <div className="hw-step-content">
-        <h3>{finalStep ? "Submit your final photo" : latest ? "Start your new attempt" : "Start this assignment"}</h3>
-        <p className="hw-help">Attempt {attemptNumber}{finalStep ? ` · Page ${latest.pageNumber}` : ""}</p>
+        {finalStep && <p className="hw-step-instruction"><strong>Page {latest.pageNumber}</strong> <span>Photograph the finished work on this page.</span></p>}
+        {attemptNumber > 1 && <p className="hw-help">Attempt {attemptNumber}</p>}
         {late && <p className="hw-late-note">The due time has passed. Your submission will be marked late.</p>}
-        {finalStep ? <>
-          <p>Choose a clear photo of the finished work for this page. Your teacher can review it after it’s saved.</p>
-          <div className="hw-photo-links"><PhotoLink attempt={latest} kind="first" /></div>
-          {occurrence.showTimerSnapshot && <HomeworkLiveTimer
-            key={latest.id}
-            startedAt={latest.startedAt.toISOString()}
-            initialElapsedSeconds={elapsedSecondsSince(latest.startedAt, now)}
-            timeLimitMinutes={occurrence.timeLimitMinutesSnapshot}
-          />}
-        </> : <p>The timer starts when your first photo is saved.</p>}
         {latest?.status === "RESUBMISSION_REQUESTED" && latest.teacherComment && (
           <p className="hw-feedback"><strong>Teacher feedback</strong>{latest.teacherComment}</p>
         )}
@@ -134,7 +132,17 @@ function AssignmentDesk({ row, now, mayUpload, studentId, featured = false }: {
           expectationId={finalStep ? undefined : row.id}
           submissionId={finalStep ? latest.id : undefined}
           studentId={studentId}
+          showTimer={occurrence.showTimerSnapshot}
         /> : <p className="hw-late-note">Photo submission is unavailable for your account. Ask your institute for help.</p>}
+        {finalStep && <div className="hw-current-photo">
+          {occurrence.showTimerSnapshot && <HomeworkLiveTimer
+            key={latest.id}
+            startedAt={latest.startedAt.toISOString()}
+            initialElapsedSeconds={elapsedSecondsSince(latest.startedAt, now)}
+            timeLimitMinutes={occurrence.timeLimitMinutesSnapshot}
+          />}
+          <PhotoLink attempt={latest} kind="first" />
+        </div>}
       </div>
       <details className="hw-assignment-details">
         <summary>Assignment details</summary>
@@ -218,14 +226,9 @@ export default async function StudentHomeworkPage({ searchParams }: { searchPara
   const history = filtered.filter((row) => row.submissions.some((attempt) => attempt.status !== "IN_PROGRESS"));
 
   return (
-    <StudentPageShell user={student} institute={institute} title="Homework" subtitle="Assignments and deadlines · Dhaka time">
-      <div className="hw-workspace">
+    <StudentPageShell user={student} institute={institute} title="Homework">
+      <div className="student-v6 hw-workspace">
         {(query.error || query.success) && <p className="sv-homework-message" role={query.error ? "alert" : "status"}>{query.error ?? query.success}</p>}
-        <nav className="sv-workspace-shortcuts" aria-label="Homework sections">
-          <a href="#homework-current">Current</a>
-          <a href="#homework-agenda">Schedule</a>
-          <a href="#homework-history">History</a>
-        </nav>
         <datalist id="homework-page-suggestions">{suggestions.map((page) => <option key={page} value={page} />)}</datalist>
         <div className="hw-layout">
           <div className="hw-main" id="homework-current">
@@ -239,9 +242,8 @@ export default async function StudentHomeworkPage({ searchParams }: { searchPara
               {hasFilters && <Button asChild variant="outline"><Link href="/student/homework">Show all assignments</Link></Button>}
             </div>}
           </div>
-          <aside className="hw-agenda" aria-labelledby="homework-agenda">
-            <h2 id="homework-agenda"><CalendarDays size={20} aria-hidden="true" /> Assignment agenda</h2>
-            {other.length === 0 && upcoming.length === 0 && <p className="hw-help">No other assignments to work on.</p>}
+          {other.length + upcoming.length > 0 && <aside className="hw-agenda" aria-labelledby="homework-agenda">
+            <h2 id="homework-agenda"><CalendarDays size={20} aria-hidden="true" /> Schedule</h2>
             {other.map((row) => <details className="hw-agenda-item" key={row.id}>
               <summary><span><strong>{row.occurrence.schedule.title}</strong><small><DhakaTime date={row.occurrence.dueAt} /></small></span><StatusLabel status={statusFor(row, now)} /></summary>
               <AssignmentDesk row={row} now={now} mayUpload={mayUpload} studentId={student.id} />
@@ -251,8 +253,7 @@ export default async function StudentHomeworkPage({ searchParams }: { searchPara
               <small>Opens <DhakaTime date={row.occurrence.opensAt} /></small>
               <small>Due <DhakaTime date={row.occurrence.dueAt} /></small>
             </div>)}
-            {history.length > 0 && <a href="#homework-history" className="hw-history-link">Submission history <ArrowDown size={16} aria-hidden="true" /></a>}
-          </aside>
+          </aside>}
         </div>
         <section className="hw-history" aria-labelledby="homework-history">
           <h2 id="homework-history">Submission history</h2>
@@ -261,7 +262,9 @@ export default async function StudentHomeworkPage({ searchParams }: { searchPara
           {history.map((row) => (
             <details className="hw-history-row" key={row.id}>
               <summary>
-                <span><strong>{row.occurrence.schedule.title}</strong><small>{row.submissions.length} {row.submissions.length === 1 ? "attempt" : "attempts"}</small></span>
+                <span><strong>{row.occurrence.schedule.title}</strong><small>
+                  {row.submissions[0].submittedAt ? <DhakaTime date={row.submissions[0].submittedAt} /> : `Attempt ${row.submissions[0].attemptNumber}`}
+                </small></span>
                 <StatusLabel status={statusFor(row, now)} />
                 {row.submissions[0].score !== null && <span className="hw-history-score">{row.submissions[0].score.toString()} / {row.occurrence.maxScoreSnapshot.toString()}</span>}
                 <ChevronDown size={18} aria-hidden="true" />
