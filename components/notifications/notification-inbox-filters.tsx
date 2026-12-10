@@ -9,6 +9,7 @@ import {
   type NotificationReadFilter,
 } from "@/lib/notifications";
 import { Role, NotificationType } from "@/lib/generated/prisma/enums";
+import { ChevronDown } from "lucide-react";
 
 /** Server-rendered filter bar for the notifications inbox. */
 export function NotificationInboxFilters({
@@ -22,21 +23,24 @@ export function NotificationInboxFilters({
 
   if (role === Role.STUDENT) {
     return (
-      <div className="sv-inbox-filters">
-        <nav aria-label="Notification read status">
+      <div className="v6-inbox-filters">
+        <nav aria-label="Notification read status" className="v6-segments">
           {(["all", "unread"] as const).map(read => (
             <FilterPill key={read} href={notificationInboxHref(role, { read, type: filters.type })!}
               active={filters.read === read} label={read === "all" ? "All" : "Unread"} />
           ))}
         </nav>
-        <form action="/student/notifications">
-          {filters.read === "unread" && <input type="hidden" name="read" value="unread" />}
-          <select key={filters.type ?? "all"} name="type" defaultValue={filters.type ?? ""} aria-label="Notification type">
-            <option value="">All types</option>
-            {typeOptions.map(type => <option key={type} value={type}>{formatNotificationTypeLabel(type)}</option>)}
-          </select>
-          <button type="submit">Apply</button>
-        </form>
+        <details key={filters.type ?? "all"} className="v6-filter-types">
+          <summary>{filters.type ? formatNotificationTypeLabel(filters.type) : "All types"} <ChevronDown aria-hidden="true" /></summary>
+          <nav className="v6-filter-options" aria-label="Notification types">
+            {[null, ...typeOptions].map(type => (
+              <Link key={type ?? "all"} prefetch={false} href={notificationInboxHref(role, { type, read: filters.read })!}
+                aria-current={type === filters.type ? "true" : undefined}>
+                {type ? formatNotificationTypeLabel(type) : "All types"}
+              </Link>
+            ))}
+          </nav>
+        </details>
       </div>
     );
   }

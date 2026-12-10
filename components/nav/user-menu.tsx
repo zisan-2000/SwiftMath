@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ChevronDown, LogOut, Moon, Smartphone, Sun, User as UserIcon } from "lucide-react";
 import { useTheme } from "next-themes";
+import { toast } from "sonner";
 
 import { signOut } from "@/lib/auth-client";
 import { clearPracticeDrafts } from "@/lib/student-practice-draft";
@@ -33,7 +34,14 @@ export function useUserSignOut(role: Role) {
 
   async function handleSignOut() {
     setBusy(true);
-    await signOut();
+    try {
+      const result = await signOut();
+      if (result.error) throw new Error("Sign out failed");
+    } catch {
+      setBusy(false);
+      toast.error("Couldn’t sign out. Check your connection and try again.");
+      return;
+    }
     if (role === "STUDENT") {
       try {
         clearPracticeDrafts(sessionStorage);

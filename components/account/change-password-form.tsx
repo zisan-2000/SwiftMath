@@ -13,7 +13,7 @@ import { PasswordInput } from "@/components/ui/password-input";
 import { FormMessage } from "@/components/ui/form-message";
 
 /** Lets the signed-in user change their own password (verifies the current one). */
-export function ChangePasswordForm() {
+export function ChangePasswordForm({ student = false }: { student?: boolean } = {}) {
   const [state, formAction, pending] = useActionState<
     ChangePasswordState,
     FormData
@@ -23,9 +23,9 @@ export function ChangePasswordForm() {
   useEffect(() => {
     if (state.ok) {
       formRef.current?.reset();
-      toast.success("Password updated");
+      if (!student) toast.success("Password updated");
     }
-  }, [state]);
+  }, [state, student]);
 
   return (
     <form ref={formRef} action={formAction} className="flex flex-col gap-4">
@@ -46,8 +46,10 @@ export function ChangePasswordForm() {
           name="newPassword"
           autoComplete="new-password"
           minLength={8}
+          aria-describedby={student ? "new-password-rule" : undefined}
           required
         />
+        {student && <p id="new-password-rule" className="text-sm text-muted-foreground">Use at least 8 characters and a different password from your current one.</p>}
       </div>
 
       <div className="flex flex-col gap-1.5">
@@ -62,6 +64,7 @@ export function ChangePasswordForm() {
       </div>
 
       {state.error && <FormMessage variant="error">{state.error}</FormMessage>}
+      {student && state.ok && <p className="v6-success-line" role="status">Password updated.</p>}
 
       <div>
         <Button type="submit" disabled={pending}>

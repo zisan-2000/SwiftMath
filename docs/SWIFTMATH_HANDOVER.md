@@ -2,6 +2,8 @@
 
 ## বর্তমান অবস্থান
 
+- SwiftMath V6 Personal Experience-এ Student Inbox, install guide ও shared `/account`-এর Student branch redesign হয়েছে। Local production build ও authenticated browser evidence আছে। Physical-device QA, native install ও stakeholder visual review বাকি। [Implementation report](STUDENT_V6_PERSONAL_EXPERIENCE_REPORT_BN.md)
+
 - SwiftMath V6 Phase 01.1-এর Student Home polish, তিনটি local design study ও production-build evidence প্রস্তুত। নতুন rendering ও CSS `/student`-এ scoped। Phase 02 শুরু করার আগে stakeholder-এর visual review বাকি। [Visual audit ও recordings](STUDENT_V6_PHASE_01_1_VISUAL_AUDIT_BN.md)
 
 - SwiftMath V6 Phase 01-এর scope `/student` ও opt-in design foundation। Daily Mission নিজস্ব Standard Practice-এর `COMPLETED` result ও Dhaka day থেকে আসে। Review করা assignment-এ dashboard থেকে feedback preview পাওয়া যায়। Local QA evidence ও release follow-up V6 report-এ আছে। [V6 Phase 01 report](STUDENT_V6_PHASE_01_REPORT_BN.md)

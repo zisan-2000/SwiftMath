@@ -10,8 +10,10 @@ import { Label } from "@/components/ui/label";
 /** Per-type in-app notification toggles on the account page (N7). */
 export function NotificationPreferencesPanel({
   preferences: initialPreferences,
+  student = false,
 }: {
   preferences: NotificationPreferenceView[];
+  student?: boolean;
 }) {
   const [preferences, setPreferences] = useState(initialPreferences);
   const [pendingType, setPendingType] = useState<string | null>(null);
@@ -24,20 +26,19 @@ export function NotificationPreferencesPanel({
   function handleToggle(type: NotificationPreferenceView["type"], enabled: boolean) {
     setPendingType(type);
     startTransition(async () => {
-      const result = await setNotificationPreferenceAction(type, enabled);
-      setPendingType(null);
-
-      if (result.error) {
-        toast.error(result.error);
-        return;
+      try {
+        const result = await setNotificationPreferenceAction(type, enabled);
+        if (!result.ok) {
+          toast.error(result.error ?? "Couldn’t save this preference. Try again.");
+          return;
+        }
+        setPreferences((current) => current.map((row) => row.type === type ? { ...row, enabled } : row));
+        toast.success(enabled ? "Notifications enabled" : "Notifications muted");
+      } catch {
+        toast.error("Couldn’t save this preference. Try again.");
+      } finally {
+        setPendingType(null);
       }
-
-      setPreferences((current) =>
-        current.map((row) =>
-          row.type === type ? { ...row, enabled } : row,
-        ),
-      );
-      toast.success(enabled ? "Notifications enabled" : "Notifications muted");
     });
   }
 
@@ -64,10 +65,12 @@ export function NotificationPreferencesPanel({
               id={inputId}
               type="checkbox"
               checked={row.enabled}
-              disabled={pending}
+              disabled={pendingType !== null}
+              aria-busy={pending}
               onChange={(event) => handleToggle(row.type, event.target.checked)}
-              className="mt-1 h-4 w-4 shrink-0 rounded border-input"
-              aria-label={`${row.enabled ? "Disable" : "Enable"} ${row.label}`}
+              className={student ? "v6-settings-toggle" : "mt-1 h-4 w-4 shrink-0 rounded border-input"}
+              role={student ? "switch" : undefined}
+              aria-label={student ? undefined : `${row.enabled ? "Disable" : "Enable"} ${row.label}`}
             />
           </li>
         );

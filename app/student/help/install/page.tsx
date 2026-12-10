@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 
 import { loadStudentPageContext } from "@/server/student-page";
 import { StudentPageShell } from "@/components/student/student-page-shell";
-import { InstallGuidePage } from "@/components/pwa/install-guide-page";
+import { StudentInstallation } from "@/components/student/v6/student-installation";
+import { PlatformLogo } from "@/components/brand/platform-logo";
 import { APP_NAME } from "@/lib/constants";
 
 export const metadata: Metadata = {
@@ -15,7 +16,8 @@ export default async function StudentInstallHelpPage() {
 
   return (
     <StudentPageShell user={student} institute={institute} title="Get the app">
-      <InstallGuidePage appName={institute?.name ?? APP_NAME} />
+      <StudentInstallation appName={institute?.name ?? APP_NAME}
+        icon={<PlatformLogo variant="mark" alt="" sizes="36px" />} />
     </StudentPageShell>
   );
 }

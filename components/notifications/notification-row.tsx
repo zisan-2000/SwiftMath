@@ -9,9 +9,13 @@ import {
   BookOpen,
   ClipboardCheck,
   Layers,
+  ArrowUpRight,
+  Check,
+  Trophy,
   UserPlus,
   type LucideIcon,
 } from "lucide-react";
+import { toast } from "sonner";
 
 import { cn } from "@/lib/utils";
 import {
@@ -60,12 +64,40 @@ export function NotificationRow({
   const Icon = ICONS[presentation.icon];
 
   function handleNavigate() {
-    if (!unread) return;
+    if (!unread || pending) return;
     startTransition(async () => {
-      await markNotificationReadAction(item.id);
-      onRead?.();
-      router.refresh();
+      try {
+        await markNotificationReadAction(item.id);
+        onRead?.();
+        router.refresh();
+      } catch {
+        toast.error("Couldn’t mark this notification as read. Try again.");
+      }
     });
+  }
+
+  if (studentInbox) {
+    const StudentIcon = item.type === "LEVEL_UP" ? Trophy : Icon;
+    return (
+      <div className="v6-inbox-row" data-unread={unread} data-tone={presentation.icon}>
+        <span className="v6-icon-tile"><StudentIcon aria-hidden="true" /></span>
+        <div className="v6-inbox-copy">
+          <div className="v6-inbox-meta">
+            <span>{formatNotificationTypeLabel(item.type)}</span>
+            {unread && <span className="v6-inbox-new">Unread</span>}
+          </div>
+          <Link href={item.href} onClick={handleNavigate} className="v6-inbox-destination">
+            {item.title} <ArrowUpRight aria-hidden="true" />
+          </Link>
+          <p>{item.body}</p>
+          <time dateTime={item.createdAt.toISOString()}>{formatDhakaDateTime(item.createdAt)}</time>
+        </div>
+        {unread && <button className="v6-icon-action" type="button" disabled={pending} aria-busy={pending}
+          aria-label={`Mark “${item.title}” as read`} onClick={handleNavigate} title="Mark as read">
+          <Check aria-hidden="true" />
+        </button>}
+      </div>
+    );
   }
 
   return (
@@ -74,7 +106,6 @@ export function NotificationRow({
       onClick={handleNavigate}
       onNavigate={onNavigate}
       data-preview-unread={previewAt !== undefined ? unread : undefined}
-      data-inbox-unread={studentInbox ? unread : undefined}
       className={cn(
         "block transition-colors hover:bg-accent/50",
         compact ? "px-3 py-2.5" : "px-5 py-4",
@@ -128,9 +159,6 @@ export function NotificationRow({
                 {previewAt !== undefined ? formatDhakaRecentTime(item.createdAt, previewAt) :
                   studentTime ? formatDhakaDateTime(item.createdAt) : formatNotificationTimestamp(item.createdAt)}
               </time>
-              {studentInbox && unread && (
-                <span className="sv-unread-label">Unread</span>
-              )}
             </div>
             {!compact && (
               <Badge variant="secondary" className="shrink-0">

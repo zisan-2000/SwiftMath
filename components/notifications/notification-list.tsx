@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Bell } from "lucide-react";
+import { Bell, Inbox, ArrowRight } from "lucide-react";
 
 import {
   notificationEmptyStateCopy,
@@ -11,8 +11,7 @@ import type { NotificationListItem } from "@/lib/notifications";
 import { EmptyState } from "@/components/ui/empty-state";
 import { NotificationPaginationNav } from "@/components/notifications/notification-pagination-nav";
 import { NotificationRow } from "@/components/notifications/notification-row";
-
-const inboxDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka", dateStyle: "short" });
+import { dateOnlyInDhaka } from "@/lib/homework-schedule";
 
 /** Paginated notification inbox for student/teacher/admin roles. */
 export function NotificationList({
@@ -35,6 +34,17 @@ export function NotificationList({
 }) {
   if (items.length === 0) {
     const empty = notificationEmptyStateCopy(role, filters);
+    if (role === Role.STUDENT) {
+      const filtered = filters.read === "unread" || filters.type !== null;
+      return (
+        <section className="v6-inbox-empty">
+          <span className="v6-icon-tile"><Inbox aria-hidden="true" /></span>
+          <h2>{filtered ? empty.title : "You’re all caught up"}</h2>
+          <p>{filtered ? empty.description : "Exam and learning updates will appear here."}</p>
+          <Link href={filtered ? "/student/notifications" : "/student"}>{filtered ? "Show all notifications" : "Back to learning"} <ArrowRight aria-hidden="true" /></Link>
+        </section>
+      );
+    }
     return (
       <EmptyState
         icon={Bell}
@@ -46,20 +56,24 @@ export function NotificationList({
   }
 
   const student = role === Role.STUDENT;
-  const todayKey = inboxDate.format(new Date());
-  const groups = student
-    ? [
-      { label: "Today", rows: items.filter(item => inboxDate.format(new Date(item.createdAt)) === todayKey) },
-      { label: "Earlier", rows: items.filter(item => inboxDate.format(new Date(item.createdAt)) !== todayKey) },
-    ].filter(group => group.rows.length > 0)
-    : [{ label: "", rows: items }];
+  const today = dateOnlyInDhaka();
+  const todayKey = today.getTime();
+  const yesterdayKey = today.setUTCDate(today.getUTCDate() - 1);
+  const grouped = new Map<string, NotificationListItem[]>();
+  for (const item of items) {
+    const day = dateOnlyInDhaka(item.createdAt).getTime();
+    const label = !student ? "" : day === todayKey ? "Today" : day === yesterdayKey ? "Yesterday" : "Earlier";
+    const group = grouped.get(label);
+    if (group) group.push(item);
+    else grouped.set(label, [item]);
+  }
 
   return (
     <>
-      {groups.map(({ label, rows }) => (
+      {[...grouped].map(([label, rows]) => (
         <div key={label}>
-          {label && <h3 className="sv-inbox-day">{label}</h3>}
-          <ul className="divide-y divide-border" aria-label={label || undefined}>
+          {label && <h2 className="v6-inbox-day">{label}</h2>}
+          <ul className={student ? "v6-inbox-rows" : "divide-y divide-border"} aria-label={label || undefined}>
             {rows.map((item) => (
           <li key={item.id}>
             <NotificationRow item={item} studentInbox={student} studentTime={student} />

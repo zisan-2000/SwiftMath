@@ -33,6 +33,7 @@ type InstallOutcome = "accepted" | "dismissed" | "unavailable";
 interface PwaInstallContextValue {
   ready: boolean;
   installed: boolean;
+  installationConfirmed: boolean;
   canNativeInstall: boolean;
   platform: PwaInstallPlatform;
   promptInstall: () => Promise<InstallOutcome>;
@@ -47,16 +48,20 @@ const PwaInstallContext = createContext<PwaInstallContextValue | null>(null);
 export function PwaInstallProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [installed, setInstalled] = useState(false);
+  const [installationConfirmed, setInstallationConfirmed] = useState(false);
   const [platform, setPlatform] = useState<PwaInstallPlatform>("unknown");
   const [promptEvent, setPromptEvent] =
     useState<BeforeInstallPromptEvent | null>(null);
 
   useEffect(() => {
     const displayMode = window.matchMedia("(display-mode: standalone)");
+    let installedInThisPage = false;
 
     function syncInstalledState() {
+      const standalone = isStandaloneDisplay();
+      setInstallationConfirmed(standalone || installedInThisPage);
       setInstalled(
-        isStandaloneDisplay() || readInstallState().installedAt !== null,
+        standalone || readInstallState().installedAt !== null,
       );
     }
 
@@ -66,9 +71,13 @@ export function PwaInstallProvider({ children }: { children: ReactNode }) {
       // A fresh browser prompt means the app is installable on this device,
       // even if an older localStorage marker survived an uninstall.
       setInstalled(false);
+      installedInThisPage = false;
+      setInstallationConfirmed(isStandaloneDisplay());
     }
 
     function handleInstalled() {
+      installedInThisPage = true;
+      setInstallationConfirmed(true);
       markInstallCompleted();
       trackPwaEvent("pwa_appinstalled", {
         platform: detectInstallPlatform(window.navigator.userAgent),
@@ -119,11 +128,12 @@ export function PwaInstallProvider({ children }: { children: ReactNode }) {
     () => ({
       ready,
       installed,
+      installationConfirmed,
       canNativeInstall: promptEvent !== null,
       platform,
       promptInstall,
     }),
-    [installed, platform, promptEvent, promptInstall, ready],
+    [installed, installationConfirmed, platform, promptEvent, promptInstall, ready],
   );
 
   return (

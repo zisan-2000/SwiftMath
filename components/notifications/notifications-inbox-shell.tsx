@@ -85,26 +85,18 @@ export async function NotificationsInboxShell({
   );
   if (role === Role.STUDENT) {
     return (
-      <NotificationsPageShell
-        user={user}
-        institute={institute}
-        subtitle="Exam updates, level changes and messages from your institute."
-      >
-        <section className="sv-inbox" aria-labelledby="student-inbox-title">
-          <header>
+      <NotificationsPageShell user={user} institute={institute} subtitle="">
+        <section className="student-v6 v6-personal v6-inbox" aria-label="Activity inbox">
+          <header className="v6-inbox-summary">
             <div>
-              <h2 id="student-inbox-title">{cardTitle}</h2>
-              <p>
-                <strong>{unreadCount} unread</strong> · {notifications.total} in
-                this view
-              </p>
+              <span className="v6-icon-tile"><Bell aria-hidden="true" /></span>
+              <p><strong>{unreadCount} unread</strong><small>{notifications.total} in this view</small></p>
             </div>
-            <div className="sv-inbox-actions">
-              <MarkAllReadButton disabled={unreadCount === 0} />
-              <Button asChild variant="outline" size="sm">
-                <Link href="/account">
+            <div className="v6-inbox-actions">
+              <MarkAllReadButton disabled={unreadCount === 0} student />
+              <Button asChild variant="outline" size="icon">
+                <Link href="/account#student-alerts" aria-label="Notification settings">
                   <Settings aria-hidden="true" />
-                  Settings
                 </Link>
               </Button>
             </div>

@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useSyncExternalStore } from "react";
 import { BellRing, Volume2, VolumeX } from "lucide-react";
 
 import {
+  DEFAULT_NOTIFICATION_SOUND_ENABLED,
+  NOTIFICATION_SOUND_ENABLED_STORAGE_KEY,
   playNotificationChime,
   readNotificationSoundEnabled,
   writeNotificationSoundEnabled,
@@ -11,13 +13,31 @@ import {
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 
+const soundPreferenceChange = new EventTarget();
+
+function subscribeToSoundPreference(callback: () => void) {
+  function onStorage(event: StorageEvent) {
+    if (event.key === null || event.key === NOTIFICATION_SOUND_ENABLED_STORAGE_KEY) callback();
+  }
+
+  window.addEventListener("storage", onStorage);
+  soundPreferenceChange.addEventListener("change", callback);
+  return () => {
+    window.removeEventListener("storage", onStorage);
+    soundPreferenceChange.removeEventListener("change", callback);
+  };
+}
+
 export function NotificationSoundPanel({ student = false }: { student?: boolean } = {}) {
-  const [enabled, setEnabled] = useState(() => readNotificationSoundEnabled());
+  const enabled = useSyncExternalStore(
+    subscribeToSoundPreference,
+    readNotificationSoundEnabled,
+    () => DEFAULT_NOTIFICATION_SOUND_ENABLED,
+  );
 
   function handleToggle() {
-    const next = !enabled;
-    setEnabled(next);
-    writeNotificationSoundEnabled(next);
+    writeNotificationSoundEnabled(!enabled);
+    soundPreferenceChange.dispatchEvent(new Event("change"));
   }
 
   async function handlePreview() {

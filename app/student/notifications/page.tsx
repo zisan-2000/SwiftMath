@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { Role } from "@/lib/generated/prisma/enums";
 import { loadStudentPageContext } from "@/server/student-page";
 import { NotificationsInboxShell } from "@/components/notifications/notifications-inbox-shell";
+import "@/components/student/v6/personal.css";
 
 export const metadata: Metadata = {
   title: "Notifications",
