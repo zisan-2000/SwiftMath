@@ -102,16 +102,12 @@ export function StudentHeader({ instituteName, instituteLogoUrl, studentName, fl
   title: string;
 }) {
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
-  const pathname = usePathname();
-  const parent = pathname === "/student/ranking/global" ? "/student/ranking" :
-    pathname === "/student/help/install" ? "/account" :
-    pathname === "/student/notifications" || pathname === "/account" ? "/student" : null;
+  const isGlobalRanking = usePathname() === "/student/ranking/global";
   return (
     <>
       <header className="atelier-header">
-        {parent ? (
-          <Link className="atelier-control sv-mobile-back" href={parent}
-            aria-label={parent === "/account" ? "Back to account" : parent === "/student/ranking" ? "Back to institute ranking" : "Back to home"}>
+        {isGlobalRanking ? (
+          <Link className="atelier-control sv-mobile-back" href="/student/ranking" aria-label="Back to institute ranking">
             <ArrowLeft aria-hidden="true" />
           </Link>
         ) : <StudentDrawer instituteName={instituteName} instituteLogoUrl={instituteLogoUrl} flashEnabled={flashEnabled} container={container} />}
