@@ -50,7 +50,6 @@ export function TeachingFocus({
     >
       <div className="teaching-focus-header">
         <div>
-          <p className="dashboard-eyebrow">Plan your next move</p>
           <h2 id="teaching-priorities-title">Teaching priorities</h2>
         </div>
         <label>
@@ -199,7 +198,6 @@ export function TeachingFocus({
           className="teaching-task-rail"
           aria-label="Quick teaching actions"
         >
-          <p className="dashboard-eyebrow">Action workspace</p>
           <h3>
             {groupId
               ? groups.find((group) => group.id === groupId)?.name
@@ -259,9 +257,9 @@ export function TeachingFocus({
               <ArrowUpRight className="size-4 shrink-0" aria-hidden="true" />
             </Link>
           ))}
-          <DashboardLink href="/teacher/ranking">
+          {rows && <DashboardLink href="/teacher/ranking">
             Practice ranking
-          </DashboardLink>
+          </DashboardLink>}
         </aside>
       </div>
     </section>

@@ -2,9 +2,10 @@ import type { ReactNode } from "react";
 
 import type { Role } from "@/lib/generated/prisma/enums";
 import { AppShell } from "@/components/app-shell";
-import { BackLink } from "@/components/nav/back-link";
 import { TeacherGroupSubNav } from "@/components/teacher/teacher-group-sub-nav";
 import type { InstituteBranding } from "@/server/teacher-page";
+import { PERMISSIONS } from "@/lib/permissions";
+import { can } from "@/server/permissions";
 
 interface TeacherGroupShellProps {
   user: { id: string; name: string; role: Role; instituteId: string };
@@ -17,11 +18,12 @@ interface TeacherGroupShellProps {
   actions?: ReactNode;
   backHref?: string;
   backLabel?: string;
+  focused?: boolean;
   children: ReactNode;
 }
 
 /** AppShell + group tab bar + back link for `/teacher/groups/[groupId]/*`. */
-export function TeacherGroupShell({
+export async function TeacherGroupShell({
   user,
   institute,
   groupId,
@@ -31,20 +33,24 @@ export function TeacherGroupShell({
   actions,
   backHref = "/teacher/groups",
   backLabel = "All groups",
+  focused = false,
   children,
 }: TeacherGroupShellProps) {
+  const analytics = !focused && await can(user, PERMISSIONS.ANALYTICS_VIEW);
   return (
     <AppShell
+      teacherPortal
       user={user}
       instituteName={institute?.name ?? "Institute"}
       instituteLogoUrl={institute?.logoUrl}
       title={title ?? groupName}
       subtitle={subtitle}
       actions={actions}
-      subNav={<TeacherGroupSubNav groupId={groupId} />}
+      backHref={backHref}
+      backLabel={backLabel}
+      subNav={!focused && <TeacherGroupSubNav groupId={groupId} analytics={analytics} />}
     >
-      <BackLink href={backHref}>{backLabel}</BackLink>
-      <div className="mt-6">{children}</div>
+      <div className={focused ? undefined : "mt-6"}>{children}</div>
     </AppShell>
   );
 }

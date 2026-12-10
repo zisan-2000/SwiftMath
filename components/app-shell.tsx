@@ -18,6 +18,7 @@ import { NotificationSyncProvider } from "@/components/nav/notification-sync-pro
 import { StudentBottomNav } from "@/components/student/student-bottom-nav";
 import { StudentHeader } from "@/components/student/v4/student-header";
 import { StudentNavigation } from "@/components/student/v4/student-navigation";
+import { TeacherAppShell } from "@/components/teacher/v7/app-shell";
 
 interface AppShellProps {
   /** The signed-in user, already fetched + authorised by the page. */
@@ -37,6 +38,9 @@ interface AppShellProps {
   /** Wider, editorial composition for the three role home dashboards only. */
   dashboard?: boolean;
   studentPortal?: boolean;
+  teacherPortal?: boolean;
+  backHref?: string;
+  backLabel?: string;
   children: ReactNode;
 }
 
@@ -56,6 +60,9 @@ export async function AppShell({
   subNav,
   dashboard = false,
   studentPortal = false,
+  teacherPortal = false,
+  backHref,
+  backLabel,
   children,
 }: AppShellProps) {
   const showNotificationSync = roleHasNotificationInbox(user.role);
@@ -74,6 +81,32 @@ export async function AppShell({
     ? await getNotificationSummaryPayload(user)
     : null;
   const pollIntervalMs = getNotificationPollIntervalMs();
+  if (teacherPortal && user.role === "TEACHER" && notificationInitial) {
+    const [ranking, reports, activity] = await Promise.all([
+      can(user, PERMISSIONS.ANALYTICS_VIEW),
+      can(user, PERMISSIONS.REPORT_VIEW),
+      can(user, PERMISSIONS.ACTIVITY_VIEW),
+    ]);
+    return (
+      <NotificationSyncProvider role={user.role} initial={notificationInitial} pollIntervalMs={pollIntervalMs}>
+        <TeacherAppShell
+          user={{ ...user, role: user.role }}
+          instituteName={instituteName}
+          instituteLogoUrl={instituteLogoUrl}
+          title={title}
+          subtitle={subtitle}
+          actions={actions}
+          subNav={subNav}
+          backHref={backHref}
+          backLabel={backLabel}
+          access={{ flash: showFlash, ranking, reports, activity }}
+          wide={dashboard}
+        >
+          {children}
+        </TeacherAppShell>
+      </NotificationSyncProvider>
+    );
+  }
   const NavComponent = showNotificationSync ? SidebarNavWithBadges : SidebarNav;
   const useStudentPortal = studentPortal && user.role === "STUDENT";
   const studentHome = useStudentPortal && dashboard;

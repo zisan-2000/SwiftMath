@@ -29,27 +29,74 @@ export function HomeworkReviewForm({
   maxScore,
   initialScore,
   initialComment,
+  protectDraft = false,
 }: {
   action: HomeworkReviewAction;
   hiddenFields: Record<string, string>;
   maxScore: string;
   initialScore: string;
   initialComment: string;
+  protectDraft?: boolean;
 }) {
   const [snapshotUpdatedAt] = useState(hiddenFields.expectedUpdatedAt);
+  const [draft, setDraft] = useState({ score: initialScore, comment: initialComment });
+  const [saved, setSaved] = useState(draft);
   const [state, formAction, pending] = useActionState<HomeworkReviewState, FormData>(
-    action,
+    protectDraft ? async (previous, formData) => {
+      if (!navigator.onLine) return { error: "You’re offline. Your draft is still here. Reconnect before saving.", expectedUpdatedAt: previous.expectedUpdatedAt };
+      let result: HomeworkReviewState;
+      try {
+        result = await action(previous, formData);
+      } catch (error) {
+        if (!(error instanceof TypeError)) throw error;
+        return { error: "Save could not be confirmed. Your draft is still here. Check your connection before trying again.", expectedUpdatedAt: previous.expectedUpdatedAt };
+      }
+      if (result.ok) {
+        setSaved({
+          score: String(formData.get("score") ?? ""),
+          comment: String(formData.get("comment") ?? ""),
+        });
+        // Revalidation can remove this record from the Awaiting review filter.
+        if (result.message) toast.success(result.message);
+      }
+      return result;
+    } : action,
     {},
   );
   const [decision, setDecision] = useState<HomeworkSubmissionStatus | null>(null);
+  const dirty = protectDraft && (draft.score !== saved.score || draft.comment !== saved.comment);
 
   useEffect(() => {
-    if (state.ok && state.message) {
+    if (!dirty) return;
+    function beforeUnload(event: BeforeUnloadEvent) {
+      event.preventDefault();
+      event.returnValue = true;
+    }
+    function beforeLink(event: MouseEvent) {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null;
+      if (!link || link.hasAttribute("download") || (link.target && link.target !== "_self")) return;
+      const target = new URL(link.href);
+      if (target.origin === location.origin && (target.pathname !== location.pathname || target.search !== location.search) &&
+          !window.confirm("Leave this submission and discard your unsaved score or comment?")) {
+        event.preventDefault();
+      }
+    }
+    window.addEventListener("beforeunload", beforeUnload);
+    document.addEventListener("click", beforeLink, true);
+    return () => {
+      window.removeEventListener("beforeunload", beforeUnload);
+      document.removeEventListener("click", beforeLink, true);
+    };
+  }, [dirty]);
+
+  useEffect(() => {
+    if (!protectDraft && state.ok && state.message) {
       toast.success(state.message);
     } else if (state.error) {
       toast.error(state.error);
     }
-  }, [state]);
+  }, [protectDraft, state]);
 
   const pendingLabel = decision === HomeworkSubmissionStatus.APPROVED
     ? "Approving…"
@@ -60,7 +107,13 @@ export function HomeworkReviewForm({
         : "Saving…";
 
   return (
-    <form action={formAction} className="grid gap-3 rounded-lg border p-4 sm:grid-cols-3" aria-busy={pending}>
+    <form
+      action={formAction}
+      className="grid gap-3 rounded-lg border p-4 sm:grid-cols-3"
+      aria-busy={pending}
+      data-protect-draft={protectDraft || undefined}
+      data-teacher-review-pending={protectDraft && (dirty || pending) ? "" : undefined}
+    >
       {Object.entries(hiddenFields).map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={name === "expectedUpdatedAt" ? (state.expectedUpdatedAt ?? snapshotUpdatedAt) : value} />
       ))}
@@ -73,7 +126,10 @@ export function HomeworkReviewForm({
           min="0"
           max={maxScore}
           step="0.01"
-          defaultValue={initialScore}
+          inputMode="decimal"
+          defaultValue={protectDraft ? undefined : initialScore}
+          value={protectDraft ? draft.score : undefined}
+          onChange={protectDraft ? (event) => setDraft({ ...draft, score: event.target.value }) : undefined}
           disabled={pending}
         />
       </div>
@@ -82,10 +138,13 @@ export function HomeworkReviewForm({
         <Textarea
           id={`comment-${hiddenFields.submissionId}`}
           name="comment"
-          defaultValue={initialComment}
+          defaultValue={protectDraft ? undefined : initialComment}
+          value={protectDraft ? draft.comment : undefined}
+          onChange={protectDraft ? (event) => setDraft({ ...draft, comment: event.target.value }) : undefined}
           disabled={pending}
         />
       </div>
+      {dirty && !pending && <p role="status" className="text-sm text-muted-foreground sm:col-span-3">Unsaved review changes</p>}
       <div className="flex flex-wrap gap-2 sm:col-span-3">
         <Button
           type="submit"

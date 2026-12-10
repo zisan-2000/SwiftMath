@@ -14,6 +14,8 @@ const mocks = vi.hoisted(() => ({
   teacherAnalytics: vi.fn(),
   can: vi.fn(),
   sync: vi.fn(),
+  homeworkCount: vi.fn(),
+  nextExam: vi.fn(),
 }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/prisma", () => ({
@@ -24,6 +26,8 @@ vi.mock("@/lib/prisma", () => ({
     academicLevel: { count: mocks.academics },
     practiceSession: { count: mocks.sessions },
     auditLog: { findMany: mocks.activity },
+    homeworkSubmission: { count: mocks.homeworkCount },
+    scheduledExam: { findFirst: mocks.nextExam },
   },
 }));
 vi.mock("@/server/admin-page", () => ({
@@ -78,6 +82,8 @@ beforeEach(() => {
   mocks.activity.mockResolvedValue([]);
   mocks.analytics.mockResolvedValue(null);
   mocks.teacherAnalytics.mockResolvedValue(null);
+  mocks.homeworkCount.mockResolvedValue(0);
+  mocks.nextExam.mockResolvedValue(null);
 });
 describe("dashboard data scope and capability boundaries", () => {
   it("scopes new academic-level and activity reads to the authenticated institute", async () => {
@@ -115,11 +121,25 @@ describe("dashboard data scope and capability boundaries", () => {
       instituteId: "institute-a",
       group: query.where,
     });
+    expect(mocks.homeworkCount).toHaveBeenCalledWith({
+      where: {
+        status: "SUBMITTED",
+        expectation: {
+          instituteId: "institute-a",
+          occurrence: { cancelledAt: null, schedule: { instituteId: "institute-a", originGroup: query.where } },
+        },
+      },
+    });
+    expect(mocks.nextExam).toHaveBeenCalledWith(expect.objectContaining({
+      where: { instituteId: "institute-a", group: query.where, opensAt: { gt: expect.any(Date) } },
+    }));
   });
   it("keeps denied teacher analytics out of the dashboard's data fetch", async () => {
     mocks.can.mockResolvedValue(false);
     await TeacherDashboardPage();
     expect(mocks.teacherAnalytics).not.toHaveBeenCalled();
+    expect(mocks.homeworkCount).not.toHaveBeenCalled();
+    expect(mocks.nextExam).not.toHaveBeenCalled();
     expect(mocks.groupList).toHaveBeenCalledOnce();
     expect(mocks.sync).toHaveBeenCalledWith("teacher-a", "institute-a");
   });

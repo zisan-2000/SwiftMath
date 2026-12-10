@@ -65,6 +65,7 @@ async function Frame({
   const { user, institute } = await context(role);
   return (
     <AppShell
+      teacherPortal={role === "TEACHER"}
       user={user}
       instituteName={institute?.name ?? "Institute"}
       instituteLogoUrl={institute?.logoUrl}

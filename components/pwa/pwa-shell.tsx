@@ -14,8 +14,8 @@ import { PwaInstallProvider } from "@/components/pwa/pwa-install-provider";
 export function PwaShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     function reloadOnReconnect() {
-      // A full reload discards the photo held in memory and cancels receipt recovery.
-      if (!document.querySelector("form[data-homework-upload-pending]")) {
+      // A full reload discards a homework photo or review draft held in memory.
+      if (!document.querySelector("form[data-homework-upload-pending], form[data-teacher-review-pending]")) {
         window.location.reload();
       }
     }

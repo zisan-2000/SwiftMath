@@ -59,10 +59,12 @@ export function useUserSignOut(role: Role) {
 export function UserMenu({
   user,
   student = false,
+  compact = false,
   container,
 }: {
   user: { name: string; role: Role };
   student?: boolean;
+  compact?: boolean;
   container?: HTMLElement | null;
 }) {
   const { busy, handleSignOut } = useUserSignOut(user.role);
@@ -73,7 +75,8 @@ export function UserMenu({
     <DropdownMenu modal={!student}>
       <DropdownMenuTrigger
         disabled={busy}
-        aria-label={`Account menu for ${user.name}`}
+        aria-label={compact ? `${initials(user.name)} ${user.name} ${user.role.toLowerCase()} account menu` : `Account menu for ${user.name}`}
+        data-compact-account={compact || undefined}
         className={cn(
           "flex min-h-9 items-center gap-2 rounded-full py-1 pl-1 pr-2 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 sm:rounded-xl sm:py-1.5 sm:pl-2 sm:pr-3",
           student && "atelier-profile-trigger",

@@ -1,10 +1,14 @@
 import type { TeacherDashboardAnalytics } from "@/server/analytics";
+import type { ReactNode } from "react";
+import Link from "next/link";
+import { ArrowRight, BookOpenCheck, Brain, CalendarDays, GraduationCap } from "lucide-react";
 import { formatSpeedDuration } from "@/lib/practice-speed";
 import { PracticeActivityChart } from "@/components/practice-activity-chart";
 import { TeacherProgressChart } from "@/components/teacher/teacher-progress-chart";
 import { TeacherGroupComparisonChart } from "@/components/teacher/teacher-group-comparison-chart";
 import { GroupCompletionTable } from "@/components/teacher/group-completion-table";
 import { TeachingFocus } from "./teaching-focus";
+import { formatDhakaDateTime } from "@/lib/homework-schedule";
 import {
   DashboardLink,
   DashboardMetric,
@@ -13,47 +17,63 @@ import {
 } from "./dashboard-primitives";
 
 export interface TeacherDashboardProps {
-  teacherName: string;
   groups: { id: string; name: string }[];
   studentCount: number;
   analytics: TeacherDashboardAnalytics | null;
   canManageHomework: boolean;
   canScheduleExams: boolean;
   canManagePerformance: boolean;
+  pendingHomework: number | null;
+  nextExam: { title: string | null; opensAt: Date; group: { id: string; name: string } } | null;
+  showFlash: boolean;
+  installAction?: ReactNode;
 }
 
 export function TeacherDashboard({
-  teacherName,
   groups,
   studentCount,
   analytics,
   canManageHomework,
   canScheduleExams,
   canManagePerformance,
+  pendingHomework,
+  nextExam,
+  showFlash,
+  installAction,
 }: TeacherDashboardProps) {
+  const hasReviews = pendingHomework !== null && pendingHomework > 0;
   return (
-    <div className="dashboard-page teacher-dashboard" data-dashboard="teacher">
-      <section className="teacher-studio-hero" aria-label="Teaching workspace">
-        <div>
-          <p className="dashboard-eyebrow">Teaching productivity studio</p>
-          <h2 className="dashboard-display">
-            {teacherName.split(" ")[0] || teacherName}&apos;s teaching desk
-          </h2>
-          <p className="dashboard-description">
-            Review learning gaps, choose a class, and get straight to work.
-          </p>
-        </div>
-        <div className="teacher-studio-summary">
-          <div>
-            <strong>{groups.length}</strong>
-            <p className="dashboard-caption">Assigned groups</p>
+    <div className="dashboard-page teacher-dashboard tv7-dashboard" data-dashboard="teacher">
+      <div className="tv7-workspace-grid">
+        <section className="tv7-feature" aria-labelledby="tv7-focus" data-pending={hasReviews ? "" : undefined}>
+          <div className="tv7-feature-heading">
+            <h2 id="tv7-focus">{hasReviews ? "Homework to review" : pendingHomework === null ? "Your classes" : "Reviews up to date"}</h2>
+            <div className="tv7-abacus" aria-hidden="true"><i /><i /><i /><i /><i /><i /></div>
           </div>
-          <div>
-            <strong>{studentCount}</strong>
-            <p className="dashboard-caption">Students in your care</p>
+          {hasReviews && <p className="tv7-number">{`${pendingHomework} ${pendingHomework === 1 ? "submission needs" : "submissions need"} feedback`}</p>}
+          <Link className="tv7-primary" href={hasReviews ? "/teacher/homework/history?status=SUBMITTED" : "/teacher/groups"}>
+            {hasReviews ? "Open review queue" : "Open groups"}<ArrowRight aria-hidden="true" />
+          </Link>
+          <div className="tv7-class-summary tv7-number">
+            <span><strong>{groups.length}</strong> assigned {groups.length === 1 ? "group" : "groups"}</span>
+            <span><strong>{studentCount}</strong> {studentCount === 1 ? "student" : "students"}</span>
           </div>
-        </div>
-      </section>
+        </section>
+        <section className="tv7-next" aria-labelledby="tv7-next-title">
+          <h2 id="tv7-next-title">Up next</h2>
+          {nextExam ? (
+            <Link className="tv7-jump" href={`/teacher/groups/${nextExam.group.id}/exams`}>
+              <CalendarDays aria-hidden="true" />
+              <span><strong>{nextExam.title || "Upcoming exam"}</strong><small>{nextExam.group.name} · {formatDhakaDateTime(nextExam.opensAt)}</small></span>
+              <ArrowRight aria-hidden="true" />
+            </Link>
+          ) : canScheduleExams && <p>No upcoming exams.</p>}
+          {canManageHomework && <Link className="tv7-jump" href="/teacher/homework"><BookOpenCheck aria-hidden="true" /><span>Manage homework</span><ArrowRight aria-hidden="true" /></Link>}
+          <Link className="tv7-jump" href="/teacher/students"><GraduationCap aria-hidden="true" /><span>Student directory</span><ArrowRight aria-hidden="true" /></Link>
+          {showFlash && <Link className="tv7-jump" href="/teacher/flash-anzan"><Brain aria-hidden="true" /><span>Flash Anzan</span><ArrowRight aria-hidden="true" /></Link>}
+          {installAction && <div className="tv7-install">{installAction}</div>}
+        </section>
+      </div>
       <TeachingFocus
         rows={analytics?.groupCompletion ?? null}
         groups={groups}
@@ -64,7 +84,6 @@ export function TeacherDashboard({
       {analytics && (
         <>
           <DashboardSection
-            eyebrow="A look at learning"
             title="Practice performance"
             description="Finished timed practice in your assigned groups · last 7 days"
           >
@@ -117,9 +136,8 @@ export function TeacherDashboard({
             </DashboardNotice>
           )}
           <DashboardSection
-            eyebrow="Know your classes"
-            title="Every group, its own story"
-            description="Who is practising, who is passing, and where to focus next."
+            title="Class progress"
+            description="Completed practice by assigned group."
             action={
               <DashboardLink href="/teacher/groups">
                 All assigned groups

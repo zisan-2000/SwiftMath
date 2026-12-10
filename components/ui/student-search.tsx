@@ -28,6 +28,7 @@ export function StudentSearch({
   resultCount,
   totalCount,
   className = "",
+  placeholder = "Search by name or contact number…",
 }: {
   id: string;
   query: string;
@@ -35,6 +36,7 @@ export function StudentSearch({
   resultCount: number;
   totalCount: number;
   className?: string;
+  placeholder?: string;
 }) {
   return (
     <div className={`space-y-1.5 ${className}`}>
@@ -51,7 +53,7 @@ export function StudentSearch({
           type="search"
           value={query}
           onChange={(event) => onQueryChange(event.target.value)}
-          placeholder="Search by name or contact number…"
+          placeholder={placeholder}
           autoComplete="off"
           className="pl-9 pr-9"
         />

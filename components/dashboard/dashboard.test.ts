@@ -39,12 +39,14 @@ const admin: AdminDashboardProps = {
   canViewReports: true,
 };
 const teacher: TeacherDashboardProps = {
-  teacherName: "Test Teacher",
   groups: [{ id: "group-a", name: "Group A" }],
   studentCount: 10,
   canManageHomework: true,
   canScheduleExams: true,
   canManagePerformance: true,
+  pendingHomework: 2,
+  nextExam: { title: "Practice check-in", opensAt: new Date("2026-11-13T10:00:00Z"), group: { id: "group-a", name: "Group A" } },
+  showFlash: false,
   analytics: {
     practice,
     speed: {
@@ -163,6 +165,10 @@ describe("role dashboard presentation from actual service-shaped data", () => {
     expect(html).toContain('href="/teacher/groups/group-a/analytics"');
     expect(html).toContain("75%");
     expect(html).toContain("1m 12s");
+    expect(html).toContain("2 submissions need feedback");
+    expect(html).toContain('href="/teacher/homework/history?status=SUBMITTED"');
+    expect(html).toContain('href="/teacher/groups/group-a/exams"');
+    expect(html).toContain("Practice check-in");
   });
   it("does not show actionable features denied to a teacher", () => {
     const html = renderToString(
@@ -172,6 +178,8 @@ describe("role dashboard presentation from actual service-shaped data", () => {
         canManageHomework: false,
         canScheduleExams: false,
         canManagePerformance: false,
+        pendingHomework: null,
+        nextExam: null,
       }),
     );
     expect(html).not.toContain('href="/teacher/homework"');
@@ -187,6 +195,8 @@ describe("role dashboard presentation from actual service-shaped data", () => {
         groups: [],
         analytics: null,
         studentCount: 0,
+        pendingHomework: 0,
+        nextExam: null,
       }),
     );
     expect(html).toContain("An institute admin can assign groups");

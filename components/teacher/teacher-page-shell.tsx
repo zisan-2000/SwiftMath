@@ -26,6 +26,7 @@ export function TeacherPageShell({
 }: TeacherPageShellProps) {
   return (
     <AppShell
+      teacherPortal
       user={user}
       instituteName={institute?.name ?? "Institute"}
       instituteLogoUrl={institute?.logoUrl}

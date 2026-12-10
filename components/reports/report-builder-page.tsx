@@ -40,6 +40,7 @@ export async function ReportBuilderPage({
   const basePath = role === "ADMIN" ? "/admin/reports" : "/teacher/reports";
   return (
     <AppShell
+      teacherPortal={role === "TEACHER"}
       user={user}
       instituteName={institute?.name ?? "Institute"}
       instituteLogoUrl={institute?.logoUrl}

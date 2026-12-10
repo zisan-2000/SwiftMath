@@ -11,17 +11,18 @@ interface HeaderActionsProps {
     role: Role;
     instituteId: string;
   };
+  compactAccount?: boolean;
 }
 
 /** Sticky header controls: notifications (inbox roles), theme, account menu. */
-export function HeaderActions({ user }: HeaderActionsProps) {
+export function HeaderActions({ user, compactAccount }: HeaderActionsProps) {
   const showBell = roleHasNotificationInbox(user.role);
 
   return (
     <div className="ml-auto flex items-center gap-2">
       {showBell && <NotificationBellMenu role={user.role} />}
       <ThemeToggle />
-      <UserMenu user={user} />
+      <UserMenu user={user} compact={compactAccount} />
     </div>
   );
 }

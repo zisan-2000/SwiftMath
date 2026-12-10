@@ -2,6 +2,9 @@
 
 ## বর্তমান অবস্থান
 
+- SwiftMath V7 Teacher Phase 01-এ mobile AppShell, Teacher design tokens ও Dashboard, Student Directory এবং Homework Review reference workflows প্রস্তুত। Local test gates পাস। Visual sign-off, physical-device QA ও staging follow-up বাকি। Phase 02-এর route map audit-এ আছে। [Phase 01 report](TEACHER_V7_PHASE_01_REPORT_BN.md) · [Route audit](TEACHER_V7_PHASE_01_AUDIT_BN.md)
+- Teacher Phase 01-এর final reference হলো direct navigation ও updated review workflow-সহ refined version। তিন যুগের screenshot, scoring, test evidence এবং physical-device checklist মূল report-এই আছে। [Final refinement](TEACHER_V7_PHASE_01_REPORT_BN.md#phase-01-final-refinement) · [Comparison gallery](../.data/teacher-v7-refine/index.html)
+
 - SwiftMath V6 Personal Experience-এ Student Inbox, install guide ও shared `/account`-এর Student branch redesign হয়েছে। Local production build ও authenticated browser evidence আছে। Physical-device QA, native install ও stakeholder visual review বাকি। [Implementation report](STUDENT_V6_PERSONAL_EXPERIENCE_REPORT_BN.md)
 
 - SwiftMath V6 Phase 01.1-এর Student Home polish, তিনটি local design study ও production-build evidence প্রস্তুত। নতুন rendering ও CSS `/student`-এ scoped। Phase 02 শুরু করার আগে stakeholder-এর visual review বাকি। [Visual audit ও recordings](STUDENT_V6_PHASE_01_1_VISUAL_AUDIT_BN.md)

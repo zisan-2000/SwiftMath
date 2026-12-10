@@ -55,9 +55,9 @@ export function listTeacherStudents(teacher: TeacherContext) {
     select: {
       id: true,
       name: true,
-      email: true,
       contactNumber: true,
       currentLevel: { select: { name: true } },
+      academicLevel: { select: { id: true, name: true } },
       group: { select: { id: true, name: true } },
     },
   });

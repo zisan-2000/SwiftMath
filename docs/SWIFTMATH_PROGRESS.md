@@ -22,3 +22,8 @@
 - **Phase 01** · Student Home-এ opt-in design tokens, Bead companion, saved-result ভিত্তিক Daily Mission ও optional progress details আছে। [Report](STUDENT_V6_PHASE_01_REPORT_BN.md) · [Before/after gallery](../.data/student-v6/index.html)
 - **Phase 01.1** · তিনটি authenticated design study তুলনা করে Premium Mathematics composition, expressive Bead ও milestone/badge preview বাস্তবায়ন হয়েছে। Browser evidence ও recordings stakeholder visual review-এর জন্য প্রস্তুত। [Audit](STUDENT_V6_PHASE_01_1_VISUAL_AUDIT_BN.md) · [Gallery](../.data/student-v6-polish/index.html)
 - **Personal Experience** · Student Notifications, Get the app এবং Account-এর V6 layout ও local browser QA সম্পন্ন। Physical-device এবং stakeholder visual review বাকি। [Report](STUDENT_V6_PERSONAL_EXPERIENCE_REPORT_BN.md) · [Gallery](../.data/student-v6-personal/index.html)
+
+## SwiftMath V7 Teacher
+
+- **Phase 01 · Ready with conditions।** Teacher AppShell, Design System V1.0 ও তিনটি reference workflow verified। ৭২ responsive case, ৬ axe checks, ৬৪১ automated pass এবং ৬৫ isolated PostgreSQL pass। Stakeholder visual approval pending। [Report](TEACHER_V7_PHASE_01_REPORT_BN.md) · [Before/after gallery](../.data/teacher-v7-phase01/review.html)
+- **Phase 01 final refinement।** Direct mobile tabs, More sheet alignment, compact Teaching Desk ও Directory, একই Homework preview-তে First/Final switching এবং draft-aware grading। Phase 02-এর আগে visual approval, installed-PWA QA ও staging follow-up বাকি। [Final refinement evidence](TEACHER_V7_PHASE_01_REPORT_BN.md#phase-01-final-refinement) · [Pre-V7 / Initial / Refined](../.data/teacher-v7-refine/index.html)

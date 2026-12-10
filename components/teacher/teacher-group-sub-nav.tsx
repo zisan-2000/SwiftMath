@@ -10,7 +10,7 @@ import {
 } from "@/lib/teacher-group-nav";
 
 /** Horizontal tab bar for a single group workspace (overview, students, exams, …). */
-export function TeacherGroupSubNav({ groupId }: { groupId: string }) {
+export function TeacherGroupSubNav({ groupId, analytics = true }: { groupId: string; analytics?: boolean }) {
   const pathname = usePathname();
   const active = getActiveTeacherGroupTab(pathname, groupId);
 
@@ -19,7 +19,7 @@ export function TeacherGroupSubNav({ groupId }: { groupId: string }) {
       aria-label="Group sections"
       className="-mx-1 flex gap-1 overflow-x-auto border-b border-border pb-px"
     >
-      {TEACHER_GROUP_NAV.map((item) => {
+      {TEACHER_GROUP_NAV.filter((item) => analytics || item.id !== "analytics").map((item) => {
         const isActive = item.id === active;
         return (
           <Link
