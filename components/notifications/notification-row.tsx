@@ -45,6 +45,7 @@ export function NotificationRow({
   compact = false,
   studentInbox = false,
   studentTime = false,
+  teacherInbox = false,
   onRead,
   previewAt,
   onNavigate,
@@ -53,6 +54,7 @@ export function NotificationRow({
   compact?: boolean;
   studentInbox?: boolean;
   studentTime?: boolean;
+  teacherInbox?: boolean;
   onRead?: () => void;
   previewAt?: number;
   onNavigate?: () => void;
@@ -106,6 +108,7 @@ export function NotificationRow({
       onClick={handleNavigate}
       onNavigate={onNavigate}
       data-preview-unread={previewAt !== undefined ? unread : undefined}
+      data-teacher-unread={teacherInbox ? unread : undefined}
       className={cn(
         "block transition-colors hover:bg-accent/50",
         compact ? "px-3 py-2.5" : "px-5 py-4",
@@ -133,7 +136,7 @@ export function NotificationRow({
                     aria-hidden
                   />
                 )}
-                {previewAt !== undefined && unread && <span className="sr-only">Unread</span>}
+                {(previewAt !== undefined || teacherInbox) && unread && <span className="sr-only">Unread</span>}
                 <p
                   className={cn(
                     "text-sm text-foreground",

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef } from "react";
 
 import { cn } from "@/lib/utils";
 import {
@@ -13,10 +14,22 @@ import {
 export function TeacherGroupSubNav({ groupId, analytics = true }: { groupId: string; analytics?: boolean }) {
   const pathname = usePathname();
   const active = getActiveTeacherGroupTab(pathname, groupId);
+  const nav = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const container = nav.current;
+    const current = container?.querySelector<HTMLElement>("[aria-current]");
+    if (!container || !current) return;
+    const outer = container.getBoundingClientRect();
+    const inner = current.getBoundingClientRect();
+    if (inner.left < outer.left || inner.right > outer.right) {
+      container.scrollLeft += inner.left - outer.left - (outer.width - inner.width) / 2;
+    }
+  }, [active]);
 
   return (
     <nav
       aria-label="Group sections"
+      ref={nav}
       className="-mx-1 flex gap-1 overflow-x-auto border-b border-border pb-px"
     >
       {TEACHER_GROUP_NAV.filter((item) => analytics || item.id !== "analytics").map((item) => {

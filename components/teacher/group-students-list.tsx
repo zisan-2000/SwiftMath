@@ -16,7 +16,6 @@ import {
 interface GroupStudent {
   id: string;
   name: string;
-  email: string;
   contactNumber: string | null;
   currentLevelId: string | null;
   currentLevel: { name: string } | null;
@@ -33,10 +32,16 @@ export function GroupStudentsList({
   groupId,
   students,
   levels,
+  mayAdd,
+  mayAssign,
+  mayReset,
 }: {
   groupId: string;
   students: GroupStudent[];
   levels: LevelOption[];
+  mayAdd: boolean;
+  mayAssign: boolean;
+  mayReset: boolean;
 }) {
   const { query, setQuery, filteredStudents } = useStudentSearch(students);
 
@@ -46,16 +51,16 @@ export function GroupStudentsList({
         <EmptyState
           icon={Users}
           title="No students yet"
-          description="Use the “Add student” button to create your first student."
-          action={<AddStudentDialog groupId={groupId} />}
+          description={mayAdd ? "Add a student to start your roster." : "Students will appear once enrolled."}
+          action={mayAdd ? <AddStudentDialog groupId={groupId} /> : undefined}
         />
       </div>
     );
   }
 
   return (
-    <>
-      <div className="border-b border-border p-4">
+    <div className="tv7-directory">
+      <div className="tv7-directory-tools">
         <StudentSearch
           id="teacher-group-students-search"
           query={query}
@@ -69,27 +74,20 @@ export function GroupStudentsList({
           No students match “{query.trim()}”.
         </p>
       ) : (
-        <ul className="divide-y divide-border">
+        <ul className="tv7-ledger">
           {filteredStudents.map((student) => (
             <li
               key={student.id}
-              className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-start sm:justify-between"
+              className="tv7-work-row"
             >
               <div className="min-w-0">
                 <Link
                   href={`/teacher/groups/${groupId}/students/${student.id}`}
-                  className="truncate font-medium text-foreground transition-colors hover:text-primary hover:underline"
+                  className="inline-flex min-h-12 items-center font-semibold hover:underline underline-offset-4"
+                  dir="auto"
                 >
                   {student.name}
                 </Link>
-                <p className="truncate text-sm text-muted-foreground">
-                  {student.email}
-                </p>
-                {student.contactNumber ? (
-                  <p className="truncate text-sm text-muted-foreground">
-                    {student.contactNumber}
-                  </p>
-                ) : null}
                 {student.currentLevel ? (
                   <p className="mt-1 text-xs text-muted-foreground">
                     Practice level: {student.currentLevel.name}
@@ -100,21 +98,24 @@ export function GroupStudentsList({
                 </p>
               </div>
 
-              <div className="flex flex-col items-stretch gap-2 sm:items-end">
-                <AssignLevelForm
+              {(mayAssign || mayReset) && <details className="tv7-disclosure mt-2">
+                <summary>Manage {student.name}</summary>
+                <div className="tv7-work-stack">
+                {mayAssign && <AssignLevelForm
                   groupId={groupId}
                   studentId={student.id}
                   currentLevelId={student.currentLevelId}
                   levels={levels}
-                />
-                <ResetPasswordForm
+                />}
+                {mayReset && <ResetPasswordForm
                   action={resetStudentPasswordAction.bind(null, student.id)}
-                />
-              </div>
+                />}
+                </div>
+              </details>}
             </li>
           ))}
         </ul>
       )}
-    </>
+    </div>
   );
 }

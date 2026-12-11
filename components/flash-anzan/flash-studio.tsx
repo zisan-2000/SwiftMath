@@ -354,7 +354,7 @@ export function FlashStudio({
             {message}
           </p>
         )}
-        <div className="sticky bottom-3 flex flex-wrap gap-3 rounded-2xl border bg-background/95 p-4 shadow-lg">
+        <div className="flash-studio-actions sticky bottom-3 flex flex-wrap gap-3 rounded-2xl border bg-background/95 p-4 shadow-lg">
           <Button
             disabled={pending}
             onClick={() => save(false)}

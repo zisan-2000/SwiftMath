@@ -14,6 +14,10 @@ import { NotificationSoundPanel } from "@/components/account/notification-sound-
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { StudentAccount } from "@/components/student/v6/student-account";
+import { TeacherWorkspaceSection } from "@/components/teacher/v7/workspace";
+import { InstallAppButton } from "@/components/pwa/install-app-button";
+import { APP_NAME } from "@/lib/constants";
+import "../teacher/teacher-v7.css";
 
 export const metadata: Metadata = {
   title: "Account",
@@ -41,6 +45,39 @@ export default async function AccountPage() {
       </AccountPageShell>
     );
   }
+
+  if (user.role === Role.TEACHER) return (
+    <AccountPageShell user={user} institute={institute} subtitle="">
+      <div className="tv7-workspace">
+        <TeacherWorkspaceSection title="Profile">
+          <div className="tv7-editor">
+            <p className="font-semibold" dir="auto">{user.name}</p>
+            <p className="break-all text-sm">{user.email}</p>
+            <span className="tv7-status mt-2">{roleLabel(user.role)}</span>
+          </div>
+        </TeacherWorkspaceSection>
+        <div className="tv7-work-columns tv7-work-stack">
+          <TeacherWorkspaceSection title="Security">
+            <details className="tv7-disclosure"><summary>Change password</summary><div className="tv7-editor"><ChangePasswordForm /></div></details>
+          </TeacherWorkspaceSection>
+          <TeacherWorkspaceSection title="App installation">
+            <InstallAppButton appName={institute?.name ?? APP_NAME} />
+          </TeacherWorkspaceSection>
+        </div>
+        <TeacherWorkspaceSection title="Alerts" id="teacher-alerts">
+          <div className="tv7-work-stack">
+            <details className="tv7-disclosure"><summary>Alert sound</summary><NotificationSoundPanel /></details>
+            <details className="tv7-disclosure"><summary>Push notifications</summary><div id="browser-push"><PushNotificationPanel /></div></details>
+            {notificationPreferences.length > 0 && (
+              <details className="tv7-disclosure"><summary>Notification preferences</summary>
+                <NotificationPreferencesPanel preferences={notificationPreferences} />
+              </details>
+            )}
+          </div>
+        </TeacherWorkspaceSection>
+      </div>
+    </AccountPageShell>
+  );
 
   return (
     <AccountPageShell user={user} institute={institute}>

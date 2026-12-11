@@ -4,7 +4,8 @@ import { loadTeacherGroupPageContext } from "@/server/teacher-page";
 import { TeacherGroupShell } from "@/components/teacher/teacher-group-shell";
 import { AddStudentDialog } from "@/components/teacher/add-student-dialog";
 import { GroupStudentsList } from "@/components/teacher/group-students-list";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { PERMISSIONS } from "@/lib/permissions";
+import { can } from "@/server/permissions";
 
 export const metadata: Metadata = {
   title: "Group students",
@@ -17,7 +18,12 @@ export default async function GroupStudentsPage({
 }) {
   const { groupId } = await params;
   const { teacher, institute, group } = await loadTeacherGroupPageContext(groupId);
-  const levels = await listInstituteLevels(teacher.instituteId);
+  const [levels, mayAdd, mayAssign, mayReset] = await Promise.all([
+    listInstituteLevels(teacher.instituteId),
+    can(teacher, PERMISSIONS.STUDENT_CREATE),
+    can(teacher, PERMISSIONS.STUDENT_ASSIGN_LEVEL),
+    can(teacher, PERMISSIONS.STUDENT_RESET_PASSWORD),
+  ]);
 
   return (
     <TeacherGroupShell
@@ -25,32 +31,23 @@ export default async function GroupStudentsPage({
       institute={institute}
       groupId={groupId}
       groupName={group.name}
-      subtitle="Students in this group — view Academic and Practice levels, then open progress."
-      actions={<AddStudentDialog groupId={group.id} />}
+      title="Students"
+      subtitle={group.name}
+      actions={mayAdd && group.students.length > 0 && <AddStudentDialog groupId={group.id} />}
     >
       {levels.length === 0 && (
-        <Card className="mb-6 border-warning/30 bg-warning/10">
-          <CardContent className="py-4 text-sm text-warning-foreground">
-            No levels exist for your institute yet. Ask your admin to create
-            levels before assigning students.
-          </CardContent>
-        </Card>
+        <p className="tv7-status mb-3" data-tone="warning">Your institute has no practice levels yet.</p>
       )}
 
-      <Card>
-        <CardHeader className="border-b border-border">
-          <CardTitle className="text-base">
-            Students ({group.students.length})
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="p-0">
           <GroupStudentsList
             groupId={group.id}
-            students={group.students}
+            students={group.students.map(({ id, name, contactNumber, currentLevelId, currentLevel, academicLevel }) =>
+              ({ id, name, contactNumber, currentLevelId, currentLevel, academicLevel }))}
             levels={levels}
+            mayAdd={mayAdd}
+            mayAssign={mayAssign}
+            mayReset={mayReset}
           />
-        </CardContent>
-      </Card>
     </TeacherGroupShell>
   );
 }

@@ -21,6 +21,7 @@ import { NotificationList } from "@/components/notifications/notification-list";
 import { StatCard } from "@/components/stat-card";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { TeacherFacts, TeacherWorkspaceSection } from "@/components/teacher/v7/workspace";
 
 interface NotificationsInboxShellProps {
   user: {
@@ -106,6 +107,17 @@ export async function NotificationsInboxShell({
       </NotificationsPageShell>
     );
   }
+
+  if (role === Role.TEACHER) return (
+    <NotificationsPageShell user={user} institute={institute} subtitle="" actions={<MarkAllReadButton disabled={unreadCount === 0} />}>
+      <div className="tv7-workspace">
+        <TeacherFacts facts={[{ label: "Unread", value: unreadCount }, { label: "In this view", value: notifications.total }]} />
+        <TeacherWorkspaceSection title={cardTitle} action={<Link className="tv7-secondary" href="/account#teacher-alerts">Alert settings</Link>}>
+          <div className="tv7-inbox">{inbox}</div>
+        </TeacherWorkspaceSection>
+      </div>
+    </NotificationsPageShell>
+  );
 
   return (
     <NotificationsPageShell

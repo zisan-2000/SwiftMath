@@ -2,21 +2,12 @@ import { requirePermission } from "@/lib/session";
 import { PERMISSIONS } from "@/lib/permissions";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import {
-  Brain,
-  GraduationCap,
-  RotateCcw,
-  Target,
-  Timer,
-  TrendingUp,
-} from "lucide-react";
-
 import { formatSpeedDuration } from "@/lib/practice-speed";
 import { getGroupPracticeAnalytics } from "@/server/analytics";
 import { loadTeacherGroupPageContext } from "@/server/teacher-page";
 import { TeacherGroupShell } from "@/components/teacher/teacher-group-shell";
 import { PracticeActivityChart } from "@/components/practice-activity-chart";
-import { StatCard } from "@/components/stat-card";
+import { TeacherFacts, TeacherWorkspaceSection } from "@/components/teacher/v7/workspace";
 import { StudentAnalyticsTable } from "@/components/teacher/student-analytics-table";
 import { EmptyState } from "@/components/ui/empty-state";
 
@@ -50,66 +41,32 @@ export default async function GroupAnalyticsPage({
       institute={institute}
       groupId={groupId}
       groupName={group.name}
-      subtitle="Practice stats for students in this group (last 7 days)."
+      title="Practice analytics" subtitle={`${group.name} · Last 7 days`}
     >
-      <div className="mb-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-8">
-        <StatCard
-          label="Students"
-          value={analytics.studentCount}
-          icon={GraduationCap}
-        />
-        <StatCard
-          label="Sessions"
-          value={analytics.totalSessions}
-          hint="Finished timed"
-          icon={Brain}
-        />
-        <StatCard
-          label="Student completion"
-          value={`${analytics.studentCompletionRate}%`}
-          hint={`${analytics.studentsPassed}/${analytics.studentCount} passed at least once`}
-          icon={Target}
-        />
-        <StatCard
-          label="Attempt completion"
-          value={`${analytics.passRate}%`}
-          hint="Finished attempts that passed"
-          icon={Target}
-        />
-        <StatCard
-          label="Avg accuracy"
-          value={`${analytics.avgAccuracy}%`}
-          icon={TrendingUp}
-        />
-        <StatCard
-          label="Retries"
-          value={analytics.retryCount}
-          hint="Failed timed attempts"
-          icon={RotateCcw}
-        />
-        <StatCard
-          label="Fastest pass"
-          value={formatSpeedDuration(analytics.speed.fastestPassMs)}
-          hint="In this group (7 days)"
-          icon={Timer}
-        />
-        <StatCard
-          label="Avg pass time"
-          value={formatSpeedDuration(analytics.speed.avgPassMs)}
-          hint="Among passed attempts"
-          icon={Timer}
-        />
-      </div>
-
-      <PracticeActivityChart
-        data={analytics.daily}
-        empty={analytics.totalSessions === 0}
-        description="Finished timed attempts for this group over the last 7 days"
-      />
-
-      <h2 className="mb-3 mt-10 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-        By student
-      </h2>
+      <div className="tv7-workspace">
+        <TeacherWorkspaceSection title="Classroom progress">
+          <TeacherFacts facts={[
+            { label: "Student completion", value: analytics.studentCount ? `${analytics.studentCompletionRate}%` : "—", detail: `${analytics.studentsPassed} of ${analytics.studentCount} passed an attempt` },
+            { label: "Attempt pass rate", value: analytics.totalSessions ? `${analytics.passRate}%` : "—", detail: `${analytics.totalSessions} finished timed attempts` },
+            { label: "Average accuracy", value: analytics.totalSessions ? `${analytics.avgAccuracy}%` : "—", detail: `${analytics.retryCount} failed timed attempts` },
+          ]} />
+        </TeacherWorkspaceSection>
+        <TeacherWorkspaceSection title="Practice by day">
+          <PracticeActivityChart data={analytics.daily} empty={analytics.totalSessions === 0} description="Finished timed attempts in this group" />
+          <details className="tv7-disclosure mt-3">
+            <summary>Read daily activity</summary>
+            <ul className="tv7-ledger">{analytics.daily.map((day) => (
+              <li key={day.date} className="tv7-work-row">{day.label}: {day.sessions} finished · {day.passed} passed</li>
+            ))}</ul>
+          </details>
+        </TeacherWorkspaceSection>
+        <TeacherWorkspaceSection title="Speed among passed attempts">
+          <TeacherFacts facts={[
+            { label: "Fastest pass", value: formatSpeedDuration(analytics.speed.fastestPassMs) },
+            { label: "Average pass time", value: formatSpeedDuration(analytics.speed.avgPassMs) },
+          ]} />
+        </TeacherWorkspaceSection>
+        <TeacherWorkspaceSection title="By student">
       {analytics.studentSummaries.length === 0 ? (
         <EmptyState
           title="No students in this group"
@@ -121,6 +78,8 @@ export default async function GroupAnalyticsPage({
           rows={analytics.studentSummaries}
         />
       )}
+        </TeacherWorkspaceSection>
+      </div>
     </TeacherGroupShell>
   );
 }

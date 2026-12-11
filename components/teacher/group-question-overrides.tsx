@@ -1,6 +1,7 @@
 "use client";
 
 import { toast } from "sonner";
+import { useFormStatus } from "react-dom";
 
 import { setGroupQuestionEnabledAction } from "@/app/teacher/groups/[groupId]/actions";
 import { Badge } from "@/components/ui/badge";
@@ -23,15 +24,24 @@ function difficultyLabel(value: string): string {
   return value.charAt(0) + value.slice(1).toLowerCase();
 }
 
+function OverrideButton({ active, enabled }: { active: boolean; enabled: boolean }) {
+  const { pending } = useFormStatus();
+  return <Button type="submit" variant="outline" disabled={pending || !active}>
+    {pending ? "Saving…" : enabled ? "Disable for group" : "Enable for group"}
+  </Button>;
+}
+
 /** Teacher toggles for group-specific question enable/disable. */
 export function GroupQuestionOverrides({
   groupId,
   levelId,
   rows,
+  mayEdit,
 }: {
   groupId: string;
   levelId: string;
   rows: GroupQuestionOverrideRow[];
+  mayEdit: boolean;
 }) {
   if (rows.length === 0) {
     return (
@@ -44,14 +54,14 @@ export function GroupQuestionOverrides({
   }
 
   return (
-    <ul className="divide-y divide-border">
+    <ul className="tv7-ledger">
       {rows.map((row) => (
         <li
           key={row.id}
-          className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-start sm:justify-between"
+          className="tv7-work-row flex flex-wrap items-center justify-between gap-3"
         >
           <div className="min-w-0">
-            <p className="font-mono text-sm text-foreground">{row.prompt}</p>
+            <p className="font-mono text-base text-foreground">{row.prompt}</p>
             <p className="mt-1 text-xs text-muted-foreground">
               Answer: {row.correctAnswer}
               {row.category ? ` · ${row.category}` : ""}
@@ -69,7 +79,7 @@ export function GroupQuestionOverrides({
             </div>
           </div>
 
-          <form
+          {mayEdit && <form
             action={async (formData) => {
               const result = await setGroupQuestionEnabledAction(formData);
               if (result.error) toast.error(result.error);
@@ -90,15 +100,8 @@ export function GroupQuestionOverrides({
               name="enabled"
               value={row.groupEnabled ? "false" : "true"}
             />
-            <Button
-              type="submit"
-              variant="outline"
-              size="sm"
-              disabled={!row.instituteActive}
-            >
-              {row.groupEnabled ? "Disable for group" : "Enable for group"}
-            </Button>
-          </form>
+            <OverrideButton active={row.instituteActive} enabled={row.groupEnabled} />
+          </form>}
         </li>
       ))}
     </ul>

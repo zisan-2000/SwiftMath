@@ -32,6 +32,7 @@ import {
   FlashPromotionButton,
 } from "./flash-workspace-controls";
 import { FlashStudentPlayer } from "./flash-student-player";
+import { formatDhakaDateTime } from "@/lib/homework-schedule";
 
 async function context(
   role: Role,
@@ -70,7 +71,7 @@ async function Frame({
       instituteName={institute?.name ?? "Institute"}
       instituteLogoUrl={institute?.logoUrl}
       title={title}
-      subtitle="A separate path for mental arithmetic. Academic and practice levels stay independent."
+      subtitle={role === Role.TEACHER ? undefined : "A separate path for mental arithmetic. Academic and practice levels stay independent."}
     >
       {children}
     </AppShell>
@@ -88,13 +89,14 @@ export async function FlashTeacherPage({ role }: { role: Role }) {
       can(user, PERMISSIONS.FLASH_LEVEL_MANAGE),
       can(user, PERMISSIONS.FLASH_REPORT),
     ]);
+  const teacher = role === Role.TEACHER;
   return (
     <Frame role={role}>
-      <div className="flash-workspace space-y-8">
+      <div className={teacher ? "flash-workspace tv7-flash space-y-8" : "flash-workspace space-y-8"}>
         <section className="flash-banner">
-          <p className="flash-eyebrow">See. Remember. Calculate.</p>
+          {!teacher && <p className="flash-eyebrow">See. Remember. Calculate.</p>}
           <h2 className="text-3xl font-semibold tracking-tight">
-            Small flashes. Stronger focus.
+            {teacher ? "Mental arithmetic studio" : "Small flashes. Stronger focus."}
           </h2>
           <p className="max-w-xl text-sm text-muted-foreground">
             Build a sequence, tune the pace and assign a challenge. Every result
@@ -105,13 +107,18 @@ export async function FlashTeacherPage({ role }: { role: Role }) {
               <Link href={`${base}/sets/new`}>+ Create question set</Link>
             </Button>
           )}
+          {teacher && <nav className="tv7-review-actions" aria-label="Flash Anzan workspace">
+            {(manage || assign || present) && <a className="tv7-secondary" href="#flash-library">Question library</a>}
+            {(assign || report) && <a className="tv7-secondary" href="#flash-assignment-list">{report ? "Assignments and results" : "Assignments"}</a>}
+            {levels && <a className="tv7-secondary" href="#flash-levels">Flash levels</a>}
+          </nav>}
         </section>
         {(manage || assign || present) && (
-          <section aria-label="Question sets" className="space-y-3">
+          <section id={teacher ? "flash-library" : undefined} aria-label="Question sets" className="space-y-3">
             <h2 className="text-xl font-semibold">Question library</h2>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className={teacher ? "tv7-ledger" : "grid gap-4 sm:grid-cols-2 lg:grid-cols-3"}>
               {workspace.sets.map((set) => (
-                <article className="flash-panel space-y-3" key={set.id}>
+                <article className={teacher ? "tv7-work-row" : "flash-panel space-y-3"} key={set.id}>
                   <p className="flash-eyebrow">
                     {set.status} · v{set.revision}
                   </p>
@@ -145,15 +152,24 @@ export async function FlashTeacherPage({ role }: { role: Role }) {
             )}
           </section>
         )}
-        {assign && (
+        {assign && (teacher ? (
+          <details className="tv7-disclosure">
+            <summary>Assign Flash Anzan</summary>
+            <FlashAssignForm
+              sets={workspace.sets.filter((s) => s.status === "PUBLISHED")}
+              levels={workspace.levels.filter((l) => l.isActive)}
+              groups={workspace.groups}
+            />
+          </details>
+        ) : (
           <FlashAssignForm
             sets={workspace.sets.filter((s) => s.status === "PUBLISHED")}
             levels={workspace.levels.filter((l) => l.isActive)}
             groups={workspace.groups}
           />
-        )}
+        ))}
         {(report || assign) && (
-          <section className="space-y-4">
+          <section id={teacher ? "flash-assignment-list" : undefined} className="space-y-4">
             <h2 className="text-xl font-semibold">
               {report ? "Assignments & saved results" : "Assignments"}
             </h2>
@@ -175,8 +191,8 @@ export async function FlashTeacherPage({ role }: { role: Role }) {
                       {a.recipients.length} recipients
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      Available {a.opensAt.toISOString()}{" "}
-                      {a.dueAt ? `→ ${a.dueAt.toISOString()}` : "· No due time"}
+                      Available {teacher ? formatDhakaDateTime(a.opensAt) : a.opensAt.toISOString()}{" "}
+                      {a.dueAt ? `→ ${teacher ? formatDhakaDateTime(a.dueAt) : a.dueAt.toISOString()}` : "· No due time"}
                     </p>
                   </div>
                   {assign && a.status === "ACTIVE" && (
@@ -229,7 +245,7 @@ export async function FlashTeacherPage({ role }: { role: Role }) {
           </section>
         )}
         {levels && (
-          <section className="space-y-4">
+          <section id={teacher ? "flash-levels" : undefined} className="space-y-4">
             <h2 className="text-xl font-semibold">Independent Flash levels</h2>
             <p className="text-sm text-muted-foreground">
               Students begin at the first active level. Passing the current
@@ -259,7 +275,7 @@ export async function FlashTeacherPage({ role }: { role: Role }) {
                 </div>
               </details>
             ))}
-            <FlashLevelForm />
+            {teacher ? <details className="tv7-disclosure"><summary>Add Flash level</summary><FlashLevelForm /></details> : <FlashLevelForm />}
           </section>
         )}
       </div>
@@ -298,7 +314,7 @@ export async function FlashSetPage({
       title={play ? "Flash Anzan Presentation" : "Flash Anzan Studio"}
     >
       {play ? (
-        <FlashPresentation set={validateFlashSet(set)} exitHref={base} />
+        <div className={role === Role.TEACHER ? "tv7-presentation" : undefined}><FlashPresentation set={validateFlashSet(set)} exitHref={base} /></div>
       ) : (
         <FlashStudio
           key={`${set.id}:${set.revision}`}

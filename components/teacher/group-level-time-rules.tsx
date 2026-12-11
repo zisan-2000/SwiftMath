@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useFormStatus } from "react-dom";
 import { toast } from "sonner";
 
@@ -17,10 +18,10 @@ export interface GroupLevelTimeRuleRow {
   effectiveSeconds: number;
 }
 
-function SaveButton() {
+function SaveButton({ dirty }: { dirty: boolean }) {
   const { pending } = useFormStatus();
   return (
-    <Button type="submit" variant="outline" size="sm" disabled={pending}>
+    <Button type="submit" variant="outline" size="sm" disabled={pending || !dirty}>
       {pending ? "Saving…" : "Save"}
     </Button>
   );
@@ -38,29 +39,34 @@ function ResetButton() {
 function GroupLevelTimeRow({
   groupId,
   rule,
+  mayEdit,
 }: {
   groupId: string;
   rule: GroupLevelTimeRuleRow;
+  mayEdit: boolean;
 }) {
   const inputId = `time-${rule.levelId}`;
+  const [saved, setSaved] = useState(rule.overrideSeconds?.toString() ?? "");
+  const [draft, setDraft] = useState(saved);
+  const dirty = saved !== draft;
 
   return (
-    <tr className="border-b border-border last:border-0">
-      <td className="px-5 py-3 align-middle">
+    <li className="tv7-work-row">
+      <div>
         <span className="font-medium text-foreground">
           {rule.orderIndex}. {rule.name}
         </span>
-      </td>
-      <td className="px-5 py-3 align-middle tabular-nums text-muted-foreground">
-        {rule.defaultSeconds}s
-      </td>
-      <td className="px-5 py-3 align-middle tabular-nums text-foreground">
-        {rule.effectiveSeconds}s
+      </div>
+      <div>
+        Institute default: {rule.defaultSeconds}s
+      </div>
+      <div>
+        In use: {rule.effectiveSeconds}s
         {rule.overrideSeconds != null && (
           <span className="ml-2 text-xs text-muted-foreground">(override)</span>
         )}
-      </td>
-      <td className="px-5 py-3 align-middle">
+      </div>
+      {mayEdit && <div>
         <form
           action={async (formData) => {
             const result = await setGroupLevelTimeAction(formData);
@@ -68,6 +74,10 @@ function GroupLevelTimeRow({
               toast.error(result.error);
               return;
             }
+            const submitted = String(formData.get("timeLimitSeconds") ?? "");
+            const nextValue = submitted.trim() ? String(Number(submitted)) : "";
+            setSaved(nextValue);
+            setDraft(nextValue);
             toast.success("Time limit updated");
           }}
           className="flex flex-wrap items-end gap-2"
@@ -82,20 +92,22 @@ function GroupLevelTimeRow({
               id={inputId}
               name="timeLimitSeconds"
               type="number"
+              inputMode="numeric"
               min={1}
               max={3600}
               step={1}
-              defaultValue={rule.overrideSeconds ?? ""}
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
               placeholder={`${rule.defaultSeconds}`}
               className="h-9 w-24 tabular-nums"
               aria-label={`Override seconds for ${rule.name}`}
             />
           </div>
-          <SaveButton />
+          <SaveButton dirty={dirty} />
         </form>
-      </td>
-      <td className="px-5 py-3 align-middle">
-        {rule.overrideSeconds != null && (
+        {dirty && <p role="status">Unsaved time limit</p>}
+      </div>}
+      {mayEdit && rule.overrideSeconds != null && <div>
           <form
             action={async (formData) => {
               const result = await setGroupLevelTimeAction(formData);
@@ -103,6 +115,8 @@ function GroupLevelTimeRow({
                 toast.error(result.error);
                 return;
               }
+              setSaved("");
+              setDraft("");
               toast.success("Using level default");
             }}
           >
@@ -111,9 +125,8 @@ function GroupLevelTimeRow({
             <input type="hidden" name="useDefault" value="true" />
             <ResetButton />
           </form>
-        )}
-      </td>
-    </tr>
+      </div>}
+    </li>
   );
 }
 
@@ -121,30 +134,17 @@ function GroupLevelTimeRow({
 export function GroupLevelTimeRules({
   groupId,
   rules,
+  mayEdit,
 }: {
   groupId: string;
   rules: GroupLevelTimeRuleRow[];
+  mayEdit: boolean;
 }) {
   if (rules.length === 0) return null;
 
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[640px] text-sm">
-        <thead>
-          <tr className="border-b border-border bg-muted/40 text-left text-muted-foreground">
-            <th className="px-5 py-2.5 font-medium">Level</th>
-            <th className="px-5 py-2.5 font-medium">Default</th>
-            <th className="px-5 py-2.5 font-medium">Effective</th>
-            <th className="px-5 py-2.5 font-medium">Override (seconds)</th>
-            <th className="px-5 py-2.5 font-medium" />
-          </tr>
-        </thead>
-        <tbody>
-          {rules.map((rule) => (
-            <GroupLevelTimeRow key={rule.levelId} groupId={groupId} rule={rule} />
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <ul className="tv7-ledger">
+      {rules.map((rule) => <GroupLevelTimeRow key={`${rule.levelId}:${rule.overrideSeconds}`} groupId={groupId} rule={rule} mayEdit={mayEdit} />)}
+    </ul>
   );
 }

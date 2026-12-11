@@ -47,6 +47,7 @@ export async function ReportBuilderPage({
       title="Reports"
       subtitle="Select a group or student, sections and dates to build your report."
     >
+      <div className={role === "TEACHER" ? "tv7-report" : undefined}>
       <ReportWorkspace
         key={JSON.stringify(query)}
         options={options}
@@ -57,6 +58,7 @@ export async function ReportBuilderPage({
         ownerId={user.id}
         exportAllowed={exportAllowed}
       />
+      </div>
     </AppShell>
   );
 }

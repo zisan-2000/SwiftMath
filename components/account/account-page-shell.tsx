@@ -43,6 +43,9 @@ export function AccountPageShell({
   return (
     <AppShell
       user={user}
+      teacherPortal={user.role === Role.TEACHER}
+      backHref={user.role === Role.TEACHER ? "/teacher" : undefined}
+      backLabel={user.role === Role.TEACHER ? "Back to teaching desk" : undefined}
       instituteName={isSuper ? "Platform" : (institute?.name ?? "Institute")}
       instituteLogoUrl={isSuper ? null : institute?.logoUrl}
       title={title}

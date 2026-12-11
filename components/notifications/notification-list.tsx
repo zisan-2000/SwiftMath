@@ -56,13 +56,14 @@ export function NotificationList({
   }
 
   const student = role === Role.STUDENT;
+  const teacher = role === Role.TEACHER;
   const today = dateOnlyInDhaka();
   const todayKey = today.getTime();
   const yesterdayKey = today.setUTCDate(today.getUTCDate() - 1);
   const grouped = new Map<string, NotificationListItem[]>();
   for (const item of items) {
     const day = dateOnlyInDhaka(item.createdAt).getTime();
-    const label = !student ? "" : day === todayKey ? "Today" : day === yesterdayKey ? "Yesterday" : "Earlier";
+    const label = !(student || teacher) ? "" : day === todayKey ? "Today" : day === yesterdayKey ? "Yesterday" : "Earlier";
     const group = grouped.get(label);
     if (group) group.push(item);
     else grouped.set(label, [item]);
@@ -71,12 +72,12 @@ export function NotificationList({
   return (
     <>
       {[...grouped].map(([label, rows]) => (
-        <div key={label}>
-          {label && <h2 className="v6-inbox-day">{label}</h2>}
-          <ul className={student ? "v6-inbox-rows" : "divide-y divide-border"} aria-label={label || undefined}>
+        <div key={label} className={teacher ? "tv7-activity-day" : undefined}>
+          {label && (teacher ? <h3>{label}</h3> : <h2 className="v6-inbox-day">{label}</h2>)}
+          <ul className={student ? "v6-inbox-rows" : teacher ? "tv7-ledger" : "divide-y divide-border"} aria-label={label || undefined}>
             {rows.map((item) => (
           <li key={item.id}>
-            <NotificationRow item={item} studentInbox={student} studentTime={student} />
+            <NotificationRow item={item} studentInbox={student} studentTime={student || teacher} teacherInbox={teacher} />
           </li>
             ))}
           </ul>

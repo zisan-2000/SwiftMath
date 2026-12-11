@@ -1,11 +1,12 @@
 import { requirePermission } from "@/lib/session";
 import { PERMISSIONS } from "@/lib/permissions";
+import Link from "next/link";
 import type { Metadata } from "next";
 import { Trophy } from "lucide-react";
 
 import { prisma } from "@/lib/prisma";
 import { ACTIVE_LEVEL_FILTER } from "@/lib/active-levels";
-import { parseLeaderboardPeriod } from "@/lib/ranking";
+import { formatPassDuration, parseLeaderboardPeriod } from "@/lib/ranking";
 import {
   buildTeacherRankingSubtitle,
   buildTeacherRankingViewValue,
@@ -16,7 +17,7 @@ import { listTeacherGroups } from "@/server/teacher";
 import { loadTeacherPageContext } from "@/server/teacher-page";
 import { TeacherPageShell } from "@/components/teacher/teacher-page-shell";
 import { TeacherRankingFilters } from "@/components/teacher/teacher-ranking-filters";
-import { RankingLeaderboardTable } from "@/components/student/ranking-leaderboard-table";
+
 import { EmptyState } from "@/components/ui/empty-state";
 
 export const metadata: Metadata = {
@@ -91,13 +92,14 @@ export default async function TeacherRankingPage({
         levelName: selectedLevelName,
       })}
     >
-      <TeacherRankingFilters
+      <div className="tv7-workspace">
+      <div className="tv7-editor"><TeacherRankingFilters
         values={filterValues}
         levels={levels}
         groups={groups.map((group) => ({ id: group.id, name: group.name }))}
-      />
+      /></div>
 
-      <p className="mb-4 text-sm text-muted-foreground">
+      <p className=" text-sm text-muted-foreground">
         Read-only leaderboard for your assigned groups. Students need 100% on every timed attempt
         in this view, then rank by fastest pass
         {selectedLevelName ? ` at ${selectedLevelName}` : ""}
@@ -116,15 +118,20 @@ export default async function TeacherRankingPage({
           description="No students meet the 100% accuracy rule for this view yet."
         />
       ) : (
-        <RankingLeaderboardTable
-          rows={leaderboard}
-          getStudentHref={(row) =>
-            row.groupId
-              ? `/teacher/groups/${row.groupId}/students/${row.studentId}`
-              : null
-          }
-        />
+        <ol className="tv7-ledger" aria-label="Practice and exam ranking">
+          {leaderboard.map((row) => (
+            <li className="tv7-work-row tv7-number" key={row.studentId}>
+              <div className="tv7-workspace-summary">
+                {row.groupId ? <Link href={`/teacher/groups/${row.groupId}/students/${row.studentId}`} className="inline-flex min-h-12 items-center font-semibold">#{row.rank} · {row.name}</Link>
+                  : <strong>#{row.rank} · {row.name}</strong>}
+                <span className="tv7-status">{row.fastestPassMs != null ? formatPassDuration(row.fastestPassMs) : "—"} best</span>
+              </div>
+              <p>{row.levelName ?? "All levels"} · {row.passedCount} passed · {row.avgAccuracy}% average accuracy</p>
+            </li>
+          ))}
+        </ol>
       )}
+      </div>
     </TeacherPageShell>
   );
 }

@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { NetworkFirst, NetworkOnly } from "serwist";
 
-import { secureRuntimeCaching } from "@/lib/pwa-runtime-caching";
+import { purgeCachedTeacherPages, secureRuntimeCaching } from "@/lib/pwa-runtime-caching";
 
 describe("secureRuntimeCaching", () => {
   it("requests the current same-origin manifest even when a generic cache rule matches it", () => {
@@ -41,7 +41,7 @@ describe("secureRuntimeCaching", () => {
     ).toBe(true);
     expect(
       matcher({
-        url: new URL("https://example.com/teacher/flash-anzanity"),
+        url: new URL("https://example.com/teacher-tools"),
         sameOrigin: true,
       }),
     ).toBe(false);
@@ -106,5 +106,28 @@ describe("secureRuntimeCaching", () => {
         sameOrigin: false,
       }),
     ).toBe(false);
+  });
+
+  it("keeps Teacher pages and RSC requests out of runtime caches", () => {
+    const [rule] = secureRuntimeCaching([{ matcher: /.*/, handler: new NetworkFirst() }]);
+    const matcher = rule!.matcher as (ctx: { url: URL; sameOrigin: boolean }) => boolean;
+    for (const path of ["/teacher", "/teacher/students?_rsc=next", "/teacher/groups/group/homework/review", "/teacher/reports"]) {
+      expect(matcher({ url: new URL(path, "https://example.com"), sameOrigin: true })).toBe(true);
+    }
+    expect(matcher({ url: new URL("https://unrelated.test/teacher"), sameOrigin: false })).toBe(false);
+    expect(rule!.handler).toBeInstanceOf(NetworkOnly);
+  });
+
+  it("purges only same-origin Teacher page entries from legacy caches", async () => {
+    const dashboard = new Request("https://example.com/teacher");
+    const review = new Request("https://example.com/teacher/groups/group/homework/review?_rsc=next", { headers: { RSC: "1" } });
+    const publicPage = new Request("https://example.com/login");
+    const otherOrigin = new Request("https://unrelated.test/teacher");
+    const html = { keys: async () => [dashboard, publicPage], delete: vi.fn() };
+    const rsc = { keys: async () => [review, otherOrigin], delete: vi.fn() };
+    const storage = { keys: async () => ["others", "pages-rsc"], open: async (name: string) => name === "others" ? html : rsc };
+    await purgeCachedTeacherPages(storage as unknown as CacheStorage, "https://example.com");
+    expect(html.delete.mock.calls).toEqual([[dashboard]]);
+    expect(rsc.delete.mock.calls).toEqual([[review]]);
   });
 });

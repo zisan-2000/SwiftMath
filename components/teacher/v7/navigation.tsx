@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { Content as SheetContent } from "@radix-ui/react-dialog";
 import { ArrowRight, BookOpen, ChartNoAxesColumnIncreasing, ClipboardList, Ellipsis, Home, UserRound, X } from "lucide-react";
 import { NAV_ITEMS, getActiveHref } from "@/components/nav/nav-config";
@@ -23,6 +23,31 @@ const sections = [
   { id: "insights", title: "Insights", icon: ChartNoAxesColumnIncreasing, routes: ["/teacher/reports", "/teacher/ranking"] },
   { id: "more", title: "More", icon: Ellipsis, routes: ["/teacher/flash-anzan", "/teacher/activity", "/account"] },
 ] as const satisfies ReadonlyArray<{ id: TeacherSection; title: string; icon: typeof Ellipsis; routes: readonly string[] }>;
+
+const moreHistoryEvent = "teacher-more-history-change";
+
+function subscribeToMoreHistory(onChange: () => void) {
+  window.addEventListener("popstate", onChange);
+  window.addEventListener(moreHistoryEvent, onChange);
+  return () => {
+    window.removeEventListener("popstate", onChange);
+    window.removeEventListener(moreHistoryEvent, onChange);
+  };
+}
+
+function isMoreHistoryEntry() {
+  return window.history.state?.teacherMoreOpen === window.location.href;
+}
+
+function changeMoreOpen(open: boolean) {
+  if (open === isMoreHistoryEntry()) return;
+  if (open) {
+    window.history.pushState({ ...window.history.state, teacherMoreOpen: window.location.href }, "");
+    window.dispatchEvent(new Event(moreHistoryEvent));
+  } else {
+    window.history.back();
+  }
+}
 
 function sectionLinks(access: TeacherNavigationAccess, routes: readonly string[]) {
   const accessByRoute: Record<string, boolean | undefined> = {
@@ -83,6 +108,7 @@ export function TeacherSectionSwitch({ access }: { access: TeacherNavigationAcce
 export function TeacherDock({ access }: { access: TeacherNavigationAccess }) {
   const pathname = usePathname();
   const active = getTeacherSection(pathname);
+  const moreOpen = useSyncExternalStore(subscribeToMoreHistory, isMoreHistoryEntry, () => false);
   const dock = useRef<HTMLElement>(null);
   useEffect(() => {
     const viewport = window.visualViewport;
@@ -124,7 +150,7 @@ export function TeacherDock({ access }: { access: TeacherNavigationAccess }) {
           </Link>
         );
         return (
-          <Dialog key={id}>
+          <Dialog key={id} open={moreOpen} onOpenChange={changeMoreOpen}>
             <DialogTrigger asChild>
               <button type="button" aria-current={active === id ? "location" : undefined}>
                 <span><Icon aria-hidden="true" /></span>{title}
@@ -141,11 +167,19 @@ export function TeacherDock({ access }: { access: TeacherNavigationAccess }) {
                 <ul>
                   {links.map(({ href, label, icon: ItemIcon }) => (
                     <li key={href}>
-                      <DialogClose asChild>
-                        <Link href={href} aria-current={pathname === href ? "page" : undefined}>
-                          <ItemIcon aria-hidden="true" />{label}<ArrowRight aria-hidden="true" />
-                        </Link>
-                      </DialogClose>
+                      <Link
+                        href={href}
+                        replace
+                        aria-current={pathname === href ? "page" : undefined}
+                        onNavigate={(event) => {
+                          if (window.location.href === new URL(href, window.location.origin).href) {
+                            event.preventDefault();
+                            changeMoreOpen(false);
+                          }
+                        }}
+                      >
+                        <ItemIcon aria-hidden="true" />{label}<ArrowRight aria-hidden="true" />
+                      </Link>
                     </li>
                   ))}
                 </ul>

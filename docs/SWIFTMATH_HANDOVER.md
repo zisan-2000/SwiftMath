@@ -4,6 +4,9 @@
 
 - SwiftMath V7 Teacher Phase 01-এ mobile AppShell, Teacher design tokens ও Dashboard, Student Directory এবং Homework Review reference workflows প্রস্তুত। Local test gates পাস। Visual sign-off, physical-device QA ও staging follow-up বাকি। Phase 02-এর route map audit-এ আছে। [Phase 01 report](TEACHER_V7_PHASE_01_REPORT_BN.md) · [Route audit](TEACHER_V7_PHASE_01_AUDIT_BN.md)
 - Teacher Phase 01-এর final reference হলো direct navigation ও updated review workflow-সহ refined version। তিন যুগের screenshot, scoring, test evidence এবং physical-device checklist মূল report-এই আছে। [Final refinement](TEACHER_V7_PHASE_01_REPORT_BN.md#phase-01-final-refinement) · [Comparison gallery](../.data/teacher-v7-refine/index.html)
+- Phase 02-এর stakeholder authorization পাওয়া গেছে। Teacher Portal-এর implementation, route audit, same-account review recovery ও release follow-up এক জায়গায় আছে। Physical PWA, private Blob staging এবং stakeholder evaluation-এর কাজ Phase 03 blueprint-এ। [Phase 02 report](TEACHER_V7_PHASE_02_REPORT_BN.md) · [Coverage](TEACHER_V7_PHASE_02_COVERAGE_BN.md)
+
+- “okay start phase 03” অনুমোদনে Teacher V7 release verification শুরু হয়েছে। More-এর Back behavior, expired review session recovery এবং offline Teacher page cache-এর সংশোধন ও evidence এক জায়গায় আছে। Physical PWA, Linux/Blob staging ও Teacher usability review release acceptance-এর জন্য বাকি। [Phase 03 report](TEACHER_V7_PHASE_03_REPORT_BN.md)
 
 - SwiftMath V6 Personal Experience-এ Student Inbox, install guide ও shared `/account`-এর Student branch redesign হয়েছে। Local production build ও authenticated browser evidence আছে। Physical-device QA, native install ও stakeholder visual review বাকি। [Implementation report](STUDENT_V6_PERSONAL_EXPERIENCE_REPORT_BN.md)
 

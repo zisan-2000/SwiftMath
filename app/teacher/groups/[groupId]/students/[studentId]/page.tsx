@@ -6,7 +6,6 @@ import { getStudentClassPerformanceForTeacher } from "@/server/class-performance
 import { loadTeacherGroupPageContext } from "@/server/teacher-page";
 import { TeacherGroupShell } from "@/components/teacher/teacher-group-shell";
 import { StudentProgressPanel } from "@/components/student-progress-panel";
-import { ClassPerformanceHistory } from "@/components/class-performance-history";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -15,6 +14,9 @@ import { assignAcademicLevelAction } from "./actions";
 import { getTeacherStudentAcademicLevel, listAcademicLevels } from "@/server/academic-levels";
 import { StudentContactForm } from "@/components/student-contact-form";
 import { updateStudentContactAction } from "./actions";
+import { can } from "@/server/permissions";
+import { PERMISSIONS } from "@/lib/permissions";
+import { TeacherFacts, TeacherWorkspaceSection } from "@/components/teacher/v7/workspace";
 
 export const metadata: Metadata = {
   title: "Student progress",
@@ -48,6 +50,12 @@ export default async function StudentProgressPage({
 
   const { student } = progress;
   const otherGroups = groups.filter((g) => g.id !== groupId);
+  const [mayEditContact, mayAssignAcademic, mayMove] = await Promise.all([
+    can(teacher, PERMISSIONS.STUDENT_CREATE),
+    can(teacher, PERMISSIONS.STUDENT_ASSIGN_ACADEMIC_LEVEL),
+    can(teacher, PERMISSIONS.STUDENT_ASSIGN_GROUP),
+  ]);
+  const academicName = academicLevels.find((level) => level.id === academicAssignment?.academicLevelId)?.name;
 
   return (
     <TeacherGroupShell
@@ -56,31 +64,69 @@ export default async function StudentProgressPage({
       groupId={groupId}
       groupName={group.name}
       title={student.name}
-      subtitle={student.email}
+      subtitle={group.name}
       backHref={`/teacher/groups/${groupId}/students`}
       backLabel="Back to students"
+      focused
     >
-      <StudentProgressPanel progress={progress} />
+      <div className="tv7-workspace">
+      <TeacherWorkspaceSection title="Learning overview">
+        <TeacherFacts facts={[
+          { label: "Academic level", value: academicName ?? "Unassigned" },
+          { label: "Practice level", value: student.currentLevel?.name ?? "Unassigned" },
+          { label: "Finished attempts", value: progress.stats.completed },
+          { label: "Average accuracy", value: progress.stats.completed ? `${progress.stats.avgAccuracy}%` : "—" },
+        ]} />
+      </TeacherWorkspaceSection>
 
-      <Card className="mt-8">
+      <details className="tv7-disclosure">
+        <summary>Practice progress and attempts</summary>
+        <StudentProgressPanel progress={progress} />
+      </details>
+
+      {classPerformance && (
+        <details className="tv7-disclosure">
+          <summary>Class performance · {classPerformance.classCount} saved classes</summary>
+          <div className="tv7-work-stack">
+            <TeacherFacts facts={[
+              { label: "Overall marks", value: classPerformance.classCount ? `${classPerformance.overallPercentage}%` : "—" },
+              { label: "Absent", value: classPerformance.absentCount, detail: "Counted as zero" },
+            ]} />
+            {classPerformance.rows.length ? <ul className="tv7-ledger">
+              {classPerformance.rows.map((row) => (
+                <li key={`${row.date}:${row.groupName}`} className="tv7-work-row">
+                  <h3>{row.label}</h3>
+                  <p>{row.groupName} · {row.status === "ABSENT" ? "Absent" : "Present"}</p>
+                  <p className="tv7-number">{row.mark}/{row.maximumMark} marks · {row.percentage}%</p>
+                </li>
+              ))}
+            </ul> : <p className="tv7-empty">No class marks recorded yet.</p>}
+          </div>
+        </details>
+      )}
+
+      <details className="tv7-disclosure" open={query.error || query.success ? true : undefined}>
+        <summary>Student details and settings</summary>
+        <div className="tv7-work-stack">
+      <Card className="tv7-editor">
         <CardHeader>
           <CardTitle className="text-base">Contact information</CardTitle>
         </CardHeader>
         <CardContent>
-          <StudentContactForm
+          <p className="mb-2 break-all text-sm">{student.email}</p>
+          {mayEditContact ? <StudentContactForm
             action={updateStudentContactAction.bind(null, studentId, groupId)}
             contactNumber={student.contactNumber ?? null}
-          />
+          /> : student.contactNumber && <p className="text-sm">{student.contactNumber}</p>}
         </CardContent>
       </Card>
 
-      <Card className="mt-8">
+      {mayAssignAcademic && <Card className="tv7-editor">
         <CardHeader>
           <CardTitle className="text-base">Academic Level</CardTitle>
           <p className="text-sm text-muted-foreground">Teacher-controlled main/offline level. This does not change the student&apos;s Practice/Exam level.</p>
         </CardHeader>
         <CardContent>
-          {(query.error || query.success) && <p className={`mb-4 text-sm ${query.error ? "text-destructive" : "text-success"}`}>{query.error ?? query.success}</p>}
           <form action={assignAcademicLevelAction} className="flex flex-col gap-2 sm:flex-row sm:items-end">
             <input type="hidden" name="groupId" value={groupId} />
             <input type="hidden" name="studentId" value={studentId} />
@@ -94,14 +140,10 @@ export default async function StudentProgressPage({
             <Button type="submit" variant="outline">Save Academic Level</Button>
           </form>
         </CardContent>
-      </Card>
+      </Card>}
 
-      {classPerformance ? (
-        <ClassPerformanceHistory history={classPerformance} />
-      ) : null}
-
-      {otherGroups.length > 0 && (
-        <Card className="mt-8">
+      {mayMove && otherGroups.length > 0 && (
+        <Card className="tv7-editor">
           <CardHeader>
             <CardTitle className="text-base">Move to another group</CardTitle>
             <p className="text-sm text-muted-foreground">
@@ -142,6 +184,10 @@ export default async function StudentProgressPage({
           </CardContent>
         </Card>
       )}
+      {(query.error || query.success) && <p role={query.error ? "alert" : "status"} className={`text-sm ${query.error ? "text-destructive" : "text-success"}`}>{query.error ?? query.success}</p>}
+        </div>
+      </details>
+      </div>
     </TeacherGroupShell>
   );
 }

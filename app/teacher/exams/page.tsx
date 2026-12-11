@@ -6,6 +6,9 @@ import { listTeacherGroups, listTeacherScheduledExams } from "@/server/teacher";
 import { loadTeacherPageContext } from "@/server/teacher-page";
 import { TeacherPageShell } from "@/components/teacher/teacher-page-shell";
 import { TeacherScheduledExams } from "@/components/teacher/teacher-scheduled-exams";
+import { can } from "@/server/permissions";
+import { PERMISSIONS } from "@/lib/permissions";
+import { TeacherWorkspaceLink } from "@/components/teacher/v7/workspace";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 
@@ -16,9 +19,11 @@ export const metadata: Metadata = {
 export default async function TeacherExamsPage() {
   const { teacher, institute } = await loadTeacherPageContext();
 
-  const [exams, groups] = await Promise.all([
+  const [exams, groups, maySchedule, mayCancel] = await Promise.all([
     listTeacherScheduledExams(teacher),
     listTeacherGroups(teacher),
+    can(teacher, PERMISSIONS.EXAM_SCHEDULE),
+    can(teacher, PERMISSIONS.EXAM_CANCEL),
   ]);
 
   const mapped = exams.map((exam) => ({
@@ -42,9 +47,9 @@ export default async function TeacherExamsPage() {
       title="Exams"
       subtitle="Scheduled exam windows across all your groups."
       actions={
-        groups.length > 0 ? (
+        maySchedule && groups.length === 1 ? (
           <Button asChild>
-            <Link href={`/teacher/groups/${groups[0]!.id}/exams`}>
+            <Link href={`/teacher/groups/${groups[0]!.id}/exams#schedule-exam`}>
               Schedule exam
             </Link>
           </Button>
@@ -63,7 +68,15 @@ export default async function TeacherExamsPage() {
           }
         />
       ) : (
-        <TeacherScheduledExams exams={mapped} nowMs={nowMs} layout="table" showGroup />
+        <div className="tv7-workspace">
+          {maySchedule && groups.length > 1 && (
+            <details className="tv7-disclosure">
+              <summary>Schedule exam by group</summary>
+              <div className="tv7-ledger">{groups.map((group) => <TeacherWorkspaceLink key={group.id} href={`/teacher/groups/${group.id}/exams#schedule-exam`} title={group.name} />)}</div>
+            </details>
+          )}
+          <TeacherScheduledExams exams={mapped} nowMs={nowMs} mayCancel={mayCancel} />
+        </div>
       )}
     </TeacherPageShell>
   );

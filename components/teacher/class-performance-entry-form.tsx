@@ -22,7 +22,6 @@ import {
   type SaveClassPerformanceState,
 } from "@/app/teacher/groups/[groupId]/performance/actions";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { FormMessage } from "@/components/ui/form-message";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -300,18 +299,9 @@ function ClassPerformanceEditor({
   }
 
   return (
-    <Card className="min-w-0 max-w-full">
-      <CardHeader className="border-b border-border">
-        <CardTitle className="text-base">
-          {isExisting ? "Edit class performance" : "Record class performance"}
-        </CardTitle>
-        <p className="text-sm text-muted-foreground">
-          One date creates one permanent group record. Absent students are saved
-          with zero marks. Not entered students are excluded from ranking.
-        </p>
-      </CardHeader>
-      <CardContent className="min-w-0 pt-6">
-        <form action={formAction} className="min-w-0 space-y-6">
+    <section className="tv7-editor" aria-labelledby="class-editor-title">
+      <h2 id="class-editor-title" className="mb-3 font-semibold">{isExisting ? "Edit saved marks" : "Record marks"}</h2>
+        <form action={formAction} className="min-w-0 space-y-4">
           <input type="hidden" name="groupId" value={groupId} />
           {/* The picker navigates; only the loaded record's date is submitted. */}
           <input type="hidden" name="classDate" value={selectedDate} />
@@ -330,13 +320,12 @@ function ClassPerformanceEditor({
             name="revision"
             value={state.ok ? state.revision : (revision ?? "")}
           />
-          {/* Fieldset defaults to min-inline-size:min-content in browsers.
-              Override it so the wide table scrolls inside the card, not the page. */}
+
           <fieldset
             disabled={pending || blocked}
-            className="min-w-0 w-full space-y-6"
+            className="min-w-0 w-full space-y-3"
           >
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-2 gap-2 sm:gap-4">
               <div className="space-y-1.5">
                 <Label htmlFor="class-performance-date">Class date</Label>
                 <Input
@@ -381,7 +370,7 @@ function ClassPerformanceEditor({
               </p>
             )}
             {dirty && (
-              <p className="text-sm text-muted-foreground">Unsaved changes</p>
+              <p role="status" className="text-sm text-muted-foreground">Unsaved changes</p>
             )}
 
             {students.length > 0 ? (
@@ -394,10 +383,12 @@ function ClassPerformanceEditor({
                   totalCount={students.length}
                 />
 
-                <div className="flex flex-col gap-3 rounded-lg border border-border bg-muted/30 p-4 sm:flex-row sm:items-end">
+                <details className="tv7-disclosure">
+                  <summary>Give everyone the same mark</summary>
+                  <div className="tv7-field-row">
                   <div className="min-w-0 flex-1 space-y-1.5">
                     <Label htmlFor="class-performance-same-mark">
-                      Give everyone the same mark
+                      Mark for all students
                     </Label>
                     <Input
                       id="class-performance-same-mark"
@@ -419,74 +410,30 @@ function ClassPerformanceEditor({
                     <Copy className="h-4 w-4" />
                     Apply to all
                   </Button>
-                </div>
-
-                <div
-                  className="min-w-0 max-w-full overflow-x-auto overscroll-x-contain rounded-lg border border-border"
-                  role="region"
-                  aria-label="Student marks"
-                  tabIndex={0}
-                >
-                  <table className="w-full min-w-[620px] text-sm">
-                    <thead>
-                      <tr className="border-b border-border bg-muted/40 text-left text-muted-foreground">
-                        <th className="px-4 py-3 font-medium">Student</th>
-                        <th className="px-4 py-3 font-medium">Mark</th>
-                        <th className="px-4 py-3 font-medium">Out of</th>
-                        <th className="px-4 py-3 font-medium">Status</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {students.map((student) => {
-                        const absent =
-                          student.status === ClassPerformanceStatus.ABSENT;
-                        const notEntered =
-                          student.status === CLASS_PERFORMANCE_NOT_ENTERED;
-                        const markDisabled = absent || notEntered;
-                        if (!visibleStudentIds.has(student.id)) {
-                          return (
-                            <tr key={student.id} hidden>
-                              <td>
-                                <input
-                                  type="hidden"
-                                  name="studentId"
-                                  value={student.id}
-                                />
-                                <input
-                                  type="hidden"
-                                  name={`mark:${student.id}`}
-                                  value={absent ? "0" : student.mark}
-                                />
-                                <input
-                                  type="hidden"
-                                  name={`status:${student.id}`}
-                                  value={student.status}
-                                />
-                              </td>
-                            </tr>
-                          );
-                        }
-                        return (
-                          <tr
-                            key={student.id}
-                            className="border-b border-border last:border-0"
-                          >
-                            <td className="px-4 py-3 font-medium text-foreground">
-                              <input
-                                type="hidden"
-                                name="studentId"
-                                value={student.id}
-                              />
-                              {student.name}
-                              {student.contactNumber ? (
-                                <span className="block text-xs font-normal text-muted-foreground">
-                                  {student.contactNumber}
-                                </span>
-                              ) : null}
-                            </td>
-                            <td className="w-40 px-4 py-3">
+                  </div>
+                </details>
+                <ul className="tv7-ledger tv7-marks-list" aria-label="Student marks">
+                  {students.map((student) => {
+                    const absent = student.status === ClassPerformanceStatus.ABSENT;
+                    const notEntered = student.status === CLASS_PERFORMANCE_NOT_ENTERED;
+                    const visible = visibleStudentIds.has(student.id);
+                    const markDisabled = absent || notEntered;
+                    return (
+                      <li key={student.id} hidden={!visible}>
+                        <input type="hidden" name="studentId" value={student.id} />
+                        {!visible ? (
+                          <>
+                            <input type="hidden" name={`mark:${student.id}`} value={absent ? "0" : student.mark} />
+                            <input type="hidden" name={`status:${student.id}`} value={student.status} />
+                          </>
+                        ) : (
+                          <>
+                            <p className="tv7-mark-student" dir="auto">{student.name}{student.contactNumber && <small>{student.contactNumber}</small>}</p>
+                            <label className="tv7-mark-label">
+                              <span>Mark out of {maximumMark || "maximum"}</span>
                               <Input
                                 aria-label={`${student.name} mark`}
+                                data-student-mark
                                 name={`mark:${student.id}`}
                                 type="number"
                                 inputMode="decimal"
@@ -495,74 +442,49 @@ function ClassPerformanceEditor({
                                 step="0.01"
                                 value={absent ? "0" : student.mark}
                                 disabled={markDisabled}
-                                onChange={(event) =>
-                                  updateStudent(student.id, {
-                                    mark: event.target.value,
-                                  })
-                                }
                                 required={!markDisabled}
+                                onChange={(event) => updateStudent(student.id, { mark: event.target.value })}
+                                onKeyDown={(event) => {
+                                  if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+                                  event.preventDefault();
+                                  if (!event.currentTarget.reportValidity()) return;
+                                  const inputs = Array.from(event.currentTarget.form?.querySelectorAll<HTMLInputElement>("[data-student-mark]:enabled") ?? []);
+                                  const position = inputs.indexOf(event.currentTarget);
+                                  const next = inputs[position + 1];
+                                  if (next) next.focus();
+                                  else event.currentTarget.form?.querySelector<HTMLButtonElement>("[data-save-marks]")?.focus();
+                                }}
                               />
-                              {markDisabled ? (
-                                <input
-                                  type="hidden"
-                                  name={`mark:${student.id}`}
-                                  value={absent ? "0" : ""}
-                                />
-                              ) : null}
-                            </td>
-                            <td className="px-4 py-3 tabular-nums text-muted-foreground">
-                              / {maximumMark || "—"}
-                            </td>
-                            <td className="w-44 px-4 py-3">
+                            </label>
+                            {markDisabled && <input type="hidden" name={`mark:${student.id}`} value={absent ? "0" : ""} />}
+                            <label className="tv7-mark-label">
+                              Attendance
                               <select
                                 aria-label={`${student.name} attendance status`}
                                 name={`status:${student.id}`}
                                 className={SELECT_CLASS}
                                 value={student.status}
                                 onChange={(event) => {
-                                  const status = event.target
-                                    .value as ClassPerformanceDraftStatus;
+                                  const status = event.target.value as ClassPerformanceDraftStatus;
                                   updateStudent(student.id, {
                                     status,
-                                    ...(status === ClassPerformanceStatus.ABSENT
-                                      ? { mark: "0" }
-                                      : status === CLASS_PERFORMANCE_NOT_ENTERED
-                                        ? { mark: "" }
-                                        : student.mark
-                                          ? {}
-                                          : { mark: "0" }),
+                                    mark: status === ClassPerformanceStatus.ABSENT ? "0"
+                                      : status === CLASS_PERFORMANCE_NOT_ENTERED ? "" : student.mark || "0",
                                   });
                                 }}
                               >
-                                <option value={ClassPerformanceStatus.PRESENT}>
-                                  Present
-                                </option>
-                                <option value={ClassPerformanceStatus.ABSENT}>
-                                  Absent
-                                </option>
-                                {student.canBeNotEntered ? (
-                                  <option value={CLASS_PERFORMANCE_NOT_ENTERED}>
-                                    Not entered
-                                  </option>
-                                ) : null}
+                                <option value={ClassPerformanceStatus.PRESENT}>Present</option>
+                                <option value={ClassPerformanceStatus.ABSENT}>Absent</option>
+                                {student.canBeNotEntered && <option value={CLASS_PERFORMANCE_NOT_ENTERED}>Not entered</option>}
                               </select>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                      {filteredStudents.length === 0 ? (
-                        <tr>
-                          <td
-                            colSpan={4}
-                            className="px-4 py-8 text-center text-muted-foreground"
-                          >
-                            No students match “{query.trim()}”.
-                          </td>
-                        </tr>
-                      ) : null}
-                    </tbody>
-                  </table>
-                </div>
+                            </label>
+                          </>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+                {filteredStudents.length === 0 && <p className="tv7-empty">No students match your search.</p>}
               </>
             ) : (
               <div className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
@@ -583,8 +505,8 @@ function ClassPerformanceEditor({
               </div>
             ) : null}
 
-            <div className="flex flex-wrap items-center gap-3">
-              <Button type="submit" disabled={pending || students.length === 0}>
+            <div className="tv7-marks-footer">
+              <Button type="submit" data-save-marks disabled={pending || students.length === 0}>
                 {pending ? (
                   "Saving…"
                 ) : isExisting ? (
@@ -603,7 +525,6 @@ function ClassPerformanceEditor({
             </div>
           </fieldset>
         </form>
-      </CardContent>
-    </Card>
+    </section>
   );
 }

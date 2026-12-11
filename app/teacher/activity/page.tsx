@@ -3,7 +3,6 @@ import { PERMISSIONS } from "@/lib/permissions";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ScrollText } from "lucide-react";
 
 import {
   parseTeacherActivityGroupFilter,
@@ -11,13 +10,13 @@ import {
 } from "@/lib/audit-log";
 import { parsePageParam } from "@/lib/pagination";
 import { listTeacherAuditLogs } from "@/server/audit-log";
-import { getTeacherGroup } from "@/server/teacher";
+import { getTeacherGroup, listTeacherGroups } from "@/server/teacher";
 import { loadTeacherPageContext } from "@/server/teacher-page";
 import { TeacherPageShell } from "@/components/teacher/teacher-page-shell";
-import { BackLink } from "@/components/nav/back-link";
 import { TeacherActivityList } from "@/components/teacher/teacher-activity-list";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
+import { TeacherWorkspaceSection } from "@/components/teacher/v7/workspace";
 
 export const metadata: Metadata = {
   title: "Your activity",
@@ -41,9 +40,10 @@ export default async function TeacherActivityPage({
     }
   }
 
-  const [activity, scopedGroup] = await Promise.all([
+  const [activity, scopedGroup, groups] = await Promise.all([
     listTeacherAuditLogs(teacher, { page, groupId }),
     groupId ? getTeacherGroup(teacher, groupId) : Promise.resolve(null),
+    listTeacherGroups(teacher),
   ]);
 
   if (page > activity.totalPages && activity.total > 0) {
@@ -61,28 +61,21 @@ export default async function TeacherActivityPage({
       title="Your activity"
       subtitle={subtitle}
     >
-      <BackLink href={groupId ? `/teacher/groups/${groupId}` : "/teacher/groups"}>
-        {groupId ? "Back to group" : "All groups"}
-      </BackLink>
-
-      <p className="mt-6 text-sm text-muted-foreground">
-        Read-only history of your group question overrides and class-performance
-        records. Admin institute changes and other teachers&apos; actions are not shown here.
-      </p>
-
-      {groupId && scopedGroup && (
-        <div className="mt-4">
-          <Button asChild variant="outline" size="sm">
-            <Link href="/teacher/activity">Show all groups</Link>
-          </Button>
-        </div>
-      )}
-
-      <Card className="mt-6 overflow-hidden">
-        <CardHeader className="border-b border-border">
-          <CardTitle className="text-base">Recent changes</CardTitle>
-        </CardHeader>
-        <CardContent className="p-0">
+      <div className="tv7-workspace">
+        <form method="get" className="tv7-editor tv7-field-row">
+          <div className="grid gap-2">
+            <Label htmlFor="activity-group">Group</Label>
+            <select id="activity-group" name="group" defaultValue={groupId ?? ""} className="rounded-md border border-input bg-background px-3">
+              <option value="">All assigned groups</option>
+              {groups.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
+            </select>
+          </div>
+          <div className="tv7-review-actions">
+            <Button type="submit">Apply filter</Button>
+            {scopedGroup && <Link className="tv7-secondary" href={`/teacher/groups/${groupId}`}>Open group</Link>}
+          </div>
+        </form>
+        <TeacherWorkspaceSection title="Recent changes">
           <TeacherActivityList
             items={activity.items}
             emptyDescription={
@@ -98,13 +91,8 @@ export default async function TeacherActivityPage({
               totalPages: activity.totalPages,
             }}
           />
-        </CardContent>
-      </Card>
-
-      <p className="mt-4 flex items-center gap-2 text-xs text-muted-foreground">
-        <ScrollText className="size-3.5 shrink-0" aria-hidden />
-        Only your own supported group actions are listed.
-      </p>
+        </TeacherWorkspaceSection>
+      </div>
     </TeacherPageShell>
   );
 }

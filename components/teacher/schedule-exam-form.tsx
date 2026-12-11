@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { toast } from "sonner";
 
@@ -12,6 +12,7 @@ import { toDatetimeLocalValue } from "@/lib/scheduled-exam-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { FormMessage } from "@/components/ui/form-message";
 
 interface LevelOption {
   id: string;
@@ -39,6 +40,7 @@ export function ScheduleExamForm({
   groupId: string;
   levels: LevelOption[];
 }) {
+  const [error, setError] = useState("");
   const defaults = useMemo(() => {
     const opens = new Date();
     opens.setMinutes(0, 0, 0);
@@ -55,9 +57,10 @@ export function ScheduleExamForm({
         const result: CreateScheduledExamState =
           await createScheduledExamAction(formData);
         if (result.error) {
-          toast.error(result.error);
+          setError(result.error);
           return;
         }
+        setError("");
         toast.success("Exam scheduled");
       }}
       className="flex flex-col gap-4"
@@ -132,6 +135,7 @@ export function ScheduleExamForm({
       </p>
 
       <div>
+        {error && <div className="mb-3"><FormMessage variant="error">{error}</FormMessage></div>}
         <SubmitButton />
       </div>
     </form>

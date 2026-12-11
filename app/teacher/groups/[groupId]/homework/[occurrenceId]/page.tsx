@@ -145,6 +145,7 @@ export default async function HomeworkOccurrencePage({ params, searchParams }: {
                     {latest.status !== HomeworkSubmissionStatus.IN_PROGRESS && (
                       mayReview ? <HomeworkReviewForm
                         key={latest.id} protectDraft action={reviewHomeworkAction}
+                        reviewIdentity={{ teacherId: teacher.id, instituteId: teacher.instituteId }}
                         hiddenFields={{ groupId, occurrenceId, submissionId: latest.id, expectedUpdatedAt: latest.updatedAt.toISOString() }}
                         maxScore={occurrence.maxScoreSnapshot.toString()} initialScore={latest.score?.toString() ?? ""} initialComment={latest.teacherComment ?? ""}
                       /> : (

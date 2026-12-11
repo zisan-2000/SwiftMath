@@ -6,6 +6,8 @@ import { loadTeacherGroupPageContext } from "@/server/teacher-page";
 import { TeacherGroupShell } from "@/components/teacher/teacher-group-shell";
 import { GroupLevelTimeRules } from "@/components/teacher/group-level-time-rules";
 import { DeleteGroupSection } from "@/components/teacher/delete-group-section";
+import { can } from "@/server/permissions";
+import { PERMISSIONS } from "@/lib/permissions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -20,7 +22,11 @@ export default async function GroupSettingsPage({
 }) {
   const { groupId } = await params;
   const { teacher, institute, group } = await loadTeacherGroupPageContext(groupId);
-  const timeRules = await listGroupLevelTimeRules(teacher, groupId);
+  const [timeRules, mayManage, mayOverride] = await Promise.all([
+    listGroupLevelTimeRules(teacher, groupId),
+    can(teacher, PERMISSIONS.GROUP_MANAGE),
+    can(teacher, PERMISSIONS.GROUP_QUESTION_OVERRIDE),
+  ]);
 
   return (
     <TeacherGroupShell
@@ -28,9 +34,10 @@ export default async function GroupSettingsPage({
       institute={institute}
       groupId={groupId}
       groupName={group.name}
-      subtitle="Per-group timers, question overrides, and group deletion."
+      title="Group settings" subtitle={group.name}
     >
-      <Card>
+      <div className="tv7-workspace">
+      <Card className="tv7-editor">
         <CardHeader className="border-b border-border">
           <CardTitle className="text-base">Question bank overrides</CardTitle>
           <p className="text-sm text-muted-foreground">
@@ -40,28 +47,29 @@ export default async function GroupSettingsPage({
         <CardContent className="pt-6">
           <Button asChild variant="outline">
             <Link href={`/teacher/groups/${groupId}/questions`}>
-              Manage question overrides
+              {mayOverride ? "Manage question overrides" : "View question overrides"}
             </Link>
           </Button>
         </CardContent>
       </Card>
 
       {timeRules && timeRules.length > 0 && (
-        <Card className="mt-6">
+        <Card className="tv7-editor">
           <CardHeader className="border-b border-border">
             <CardTitle className="text-base">Level time limits</CardTitle>
             <p className="text-sm text-muted-foreground">
-              Override the institute default timer for students in this group.
-              Leave blank and save to use the level default.
+              {mayManage ? "Leave the override blank and save to use the institute’s default." : "These are the effective practice timers for this group."}
             </p>
           </CardHeader>
           <CardContent className="p-0">
-            <GroupLevelTimeRules groupId={group.id} rules={timeRules} />
+            <GroupLevelTimeRules groupId={group.id} rules={timeRules} mayEdit={mayManage} />
           </CardContent>
         </Card>
       )}
 
-      <Card className="mt-8 border-destructive/20">
+      {mayManage && <details className="tv7-disclosure">
+        <summary>Group deletion</summary>
+        <Card className="tv7-editor border-destructive/20">
         <CardHeader>
           <CardTitle className="text-base text-destructive">Danger zone</CardTitle>
         </CardHeader>
@@ -73,6 +81,9 @@ export default async function GroupSettingsPage({
           />
         </CardContent>
       </Card>
+      </details>}
+      {!mayOverride && !mayManage && <p className="tv7-empty">Group configuration is managed by staff with edit access.</p>}
+      </div>
     </TeacherGroupShell>
   );
 }

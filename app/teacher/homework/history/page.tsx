@@ -8,8 +8,10 @@ import { HomeworkTimingSummary } from "@/components/homework/homework-timing-sum
 import { TeacherPageShell } from "@/components/teacher/teacher-page-shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { can } from "@/server/permissions";
+import { PERMISSIONS } from "@/lib/permissions";
+import { TeacherHomeworkPhotos } from "@/components/teacher/v7/homework-photos";
 import { Label } from "@/components/ui/label";
 import { HomeworkSubmissionStatus, HomeworkTargetType } from "@/lib/generated/prisma/enums";
 import { formatDhakaDateTime } from "@/lib/homework-schedule";
@@ -36,7 +38,7 @@ export default async function TeacherHomeworkHistoryPage({
   searchParams: Promise<HistorySearchParams>;
 }) {
   const [{ teacher, institute }, query] = await Promise.all([loadTeacherPageContext(), searchParams]);
-  const rows = await getTeacherGlobalHomeworkHistory(teacher);
+  const [rows, mayReview] = await Promise.all([getTeacherGlobalHomeworkHistory(teacher), can(teacher, PERMISSIONS.HOMEWORK_MANAGE)]);
   const now = new Date();
   const from = query.from ? new Date(`${query.from}T00:00:00+06:00`) : null;
   const to = query.to ? new Date(`${query.to}T23:59:59.999+06:00`) : null;
@@ -84,9 +86,11 @@ export default async function TeacherHomeworkHistoryPage({
         </p>
       )}
 
-      <Card className="mb-5">
-        <CardContent className="pt-6">
-          <form method="get" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="tv7-workspace">
+      <details className="tv7-disclosure" open={query.studentId || query.from || query.to || query.academicLevel || query.page || query.timing ? true : undefined}>
+        <summary>Filters · {filteredRows.length} {filteredRows.length === 1 ? "record" : "records"}</summary>
+        <div className="tv7-editor">
+          <form method="get" className="tv7-field-row">
             <div className="space-y-1"><Label htmlFor="from">From</Label><Input id="from" name="from" type="date" defaultValue={query.from} /></div>
             <div className="space-y-1"><Label htmlFor="to">To</Label><Input id="to" name="to" type="date" defaultValue={query.to} /></div>
             <div className="space-y-1"><Label htmlFor="studentId">Student</Label><select id="studentId" name="studentId" defaultValue={query.studentId ?? ""} className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"><option value="">All students</option>{students.map((student) => <option key={student.id} value={student.id}>{student.name}</option>)}</select></div>
@@ -96,10 +100,10 @@ export default async function TeacherHomeworkHistoryPage({
             <div className="space-y-1"><Label htmlFor="timing">Timing</Label><select id="timing" name="timing" defaultValue={query.timing ?? ""} className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"><option value="">On time or late</option><option value="on-time">On time</option><option value="late">Late</option></select></div>
             <div className="flex items-end gap-2"><Button type="submit" variant="outline">Filter history</Button><Button asChild variant="ghost"><Link href="/teacher/homework/history">Clear</Link></Button></div>
           </form>
-        </CardContent>
-      </Card>
+        </div>
+      </details>
 
-      <div className="grid gap-5">
+      {filteredRows.length > 0 && <ul className="tv7-ledger">
         {filteredRows.map((row) => {
           const latest = row.submissions[0];
           const displayStatus = statusFor(row);
@@ -108,18 +112,12 @@ export default async function TeacherHomeworkHistoryPage({
             : `Individual: ${row.occurrence.schedule.student?.name ?? row.student.name}`;
 
           return (
-            <Card key={row.id}>
-              <CardHeader>
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <CardTitle className="text-base">{row.occurrence.schedule.title} · {row.student.name}</CardTitle>
-                    <p className="mt-1 text-sm text-muted-foreground">{targetLabel} · Academic Level: {row.academicLevelNameSnapshot ?? "Unassigned"}</p>
-                    <p className="text-sm text-muted-foreground">Opens {formatDhakaDateTime(row.occurrence.opensAt)} · Due {formatDhakaDateTime(row.occurrence.dueAt)}</p>
-                  </div>
-                  <Badge variant={latest?.status === HomeworkSubmissionStatus.APPROVED ? "default" : "muted"}>{displayStatus}</Badge>
-                </div>
-              </CardHeader>
-              <CardContent>
+            <li key={row.id} className="tv7-work-row">
+              <details className="tv7-disclosure">
+                <summary>{row.student.name} · {row.occurrence.schedule.title}</summary>
+                <div className="tv7-work-stack">
+                  <p>{targetLabel} · Academic level: {row.academicLevelNameSnapshot ?? "Unassigned"}</p>
+                  <p>Opens {formatDhakaDateTime(row.occurrence.opensAt)} · Due {formatDhakaDateTime(row.occurrence.dueAt)}</p>
                 {!latest ? <p className="text-sm text-muted-foreground">No submission attempt.</p> : (
                   <div className="grid gap-4">
                     <div className="flex flex-wrap gap-4 text-sm">
@@ -128,12 +126,11 @@ export default async function TeacherHomeworkHistoryPage({
                       {latest.isOverTimeLimit && <Badge variant="outline">Over timer</Badge>}
                     </div>
                     <HomeworkTimingSummary startedAt={latest.startedAt} submittedAt={latest.submittedAt} completionSeconds={latest.completionSeconds} />
-                    <div className="flex flex-wrap gap-3">
-                      <HomeworkPhotoViewer submissionId={latest.id} kind="first" label="First photo" studentName={row.student.name} />
-                      {latest.finalPhotoKey && <HomeworkPhotoViewer submissionId={latest.id} kind="final" label="Final photo" studentName={row.student.name} />}
-                    </div>
-                    {latest.status !== HomeworkSubmissionStatus.IN_PROGRESS && latest.finalPhotoKey && (
-                      <HomeworkReviewForm action={reviewHomeworkFromHistoryAction} hiddenFields={{ submissionId: latest.id, expectedUpdatedAt: latest.updatedAt.toISOString() }} maxScore={row.occurrence.maxScoreSnapshot.toString()} initialScore={latest.score?.toString() ?? ""} initialComment={latest.teacherComment ?? ""} />
+                    <TeacherHomeworkPhotos submissionId={latest.id} studentName={row.student.name} hasFinal={Boolean(latest.finalPhotoKey)} />
+                    {mayReview && latest.status !== HomeworkSubmissionStatus.IN_PROGRESS && latest.finalPhotoKey && (
+                      <HomeworkReviewForm key={latest.id} protectDraft reviewIdentity={{ teacherId: teacher.id, instituteId: teacher.instituteId }}
+                        action={reviewHomeworkFromHistoryAction} hiddenFields={{ submissionId: latest.id, expectedUpdatedAt: latest.updatedAt.toISOString() }}
+                        maxScore={row.occurrence.maxScoreSnapshot.toString()} initialScore={latest.score?.toString() ?? ""} initialComment={latest.teacherComment ?? ""} />
                     )}
                     {row.submissions.length > 1 && (
                       <details className="rounded-lg border p-4">
@@ -143,10 +140,13 @@ export default async function TeacherHomeworkHistoryPage({
                     )}
                   </div>
                 )}
-              </CardContent>
-            </Card>
+                </div>
+              </details>
+              <p><span className="tv7-status" data-tone={displayStatus === "APPROVED" ? "success" : displayStatus === "SUBMITTED" ? "warning" : undefined}>{displayStatus.replaceAll("_", " ").toLowerCase()}</span>  {targetLabel}</p>
+            </li>
           );
         })}
+      </ul>}
         {filteredRows.length === 0 && <p className="text-sm text-muted-foreground">{rows.length === 0 ? "No homework history yet." : "No homework matches these filters."}</p>}
       </div>
     </TeacherPageShell>

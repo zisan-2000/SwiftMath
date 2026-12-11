@@ -11,6 +11,8 @@ import { GroupQuestionOverrides } from "@/components/teacher/group-question-over
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { can } from "@/server/permissions";
+import { PERMISSIONS } from "@/lib/permissions";
 
 export async function generateMetadata({
   params,
@@ -32,7 +34,10 @@ export default async function GroupQuestionBankPage({
   const { groupId } = await params;
   const { levelId: levelIdParam } = await searchParams;
   const { teacher, institute, group } = await loadTeacherGroupPageContext(groupId);
-  const levels = await listInstituteLevels(teacher.instituteId);
+  const [levels, mayEdit] = await Promise.all([
+    listInstituteLevels(teacher.instituteId),
+    can(teacher, PERMISSIONS.GROUP_QUESTION_OVERRIDE),
+  ]);
 
   const levelId =
     levelIdParam && levels.some((l) => l.id === levelIdParam)
@@ -54,7 +59,8 @@ export default async function GroupQuestionBankPage({
       institute={institute}
       groupId={groupId}
       groupName={group.name}
-      subtitle="Enable or disable institute bank questions for this group."
+      title="Question overrides"
+      subtitle={group.name}
     >
       {levels.length === 0 ? (
         <EmptyState
@@ -64,7 +70,7 @@ export default async function GroupQuestionBankPage({
         />
       ) : (
         <>
-          <div className="flex flex-wrap gap-2">
+          <nav className="tv7-review-actions" aria-label="Practice levels">
             {levels.map((level) => (
               <Button
                 key={level.id}
@@ -73,15 +79,16 @@ export default async function GroupQuestionBankPage({
                 size="sm"
               >
                 <Link
+                  aria-current={level.id === levelId ? "page" : undefined}
                   href={`/teacher/groups/${group.id}/questions?levelId=${level.id}`}
                 >
                   {level.orderIndex}. {level.name}
                 </Link>
               </Button>
             ))}
-          </div>
+          </nav>
 
-          <Card className="mt-6">
+          <Card className="tv7-editor mt-4">
             <CardHeader className="border-b border-border">
               <CardTitle className="text-base">Group overrides</CardTitle>
               <p className="text-sm text-muted-foreground">
@@ -95,6 +102,7 @@ export default async function GroupQuestionBankPage({
                   groupId={group.id}
                   levelId={levelId}
                   rows={overrides}
+                  mayEdit={mayEdit}
                 />
               )}
             </CardContent>

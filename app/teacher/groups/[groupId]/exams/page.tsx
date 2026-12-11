@@ -6,7 +6,9 @@ import { loadTeacherGroupPageContext } from "@/server/teacher-page";
 import { TeacherGroupShell } from "@/components/teacher/teacher-group-shell";
 import { TeacherScheduledExams } from "@/components/teacher/teacher-scheduled-exams";
 import { ScheduleExamForm } from "@/components/teacher/schedule-exam-form";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { can } from "@/server/permissions";
+import { PERMISSIONS } from "@/lib/permissions";
+import { TeacherWorkspaceSection } from "@/components/teacher/v7/workspace";
 
 export const metadata: Metadata = {
   title: "Group exams",
@@ -20,9 +22,11 @@ export default async function GroupExamsPage({
   const { groupId } = await params;
   const { teacher, institute, group } = await loadTeacherGroupPageContext(groupId);
 
-  const [levels, scheduledExams] = await Promise.all([
+  const [levels, scheduledExams, maySchedule, mayCancel] = await Promise.all([
     listInstituteLevels(teacher.instituteId),
     listGroupScheduledExams(teacher, groupId),
+    can(teacher, PERMISSIONS.EXAM_SCHEDULE),
+    can(teacher, PERMISSIONS.EXAM_CANCEL),
   ]);
 
   const exams = scheduledExams.map((exam) => ({
@@ -44,36 +48,19 @@ export default async function GroupExamsPage({
       institute={institute}
       groupId={groupId}
       groupName={group.name}
-      subtitle="Schedule exam windows — students see open exams on their dashboard."
+      title="Exams" subtitle={group.name}
     >
-      <Card>
-        <CardHeader className="border-b border-border">
-          <CardTitle className="text-base">Scheduled exams</CardTitle>
-          <p className="text-sm text-muted-foreground">
-            Each student gets one timed attempt using the same fixed question
-            paper.
-          </p>
-        </CardHeader>
-        <CardContent className="p-0">
-          <TeacherScheduledExams
-            exams={exams}
-            nowMs={nowMs}
-            layout="list"
-            groupId={groupId}
-            emptyDescription="Schedule an exam window so students see it on their dashboard."
-          />
-        </CardContent>
-        <CardContent className="border-t border-border pt-6">
-          <ScheduleExamForm
-            groupId={group.id}
-            levels={levels.map((level) => ({
-              id: level.id,
-              orderIndex: level.orderIndex,
-              name: level.name,
-            }))}
-          />
-        </CardContent>
-      </Card>
+      <div className="tv7-workspace">
+        {maySchedule && <a className="tv7-primary w-fit" href="#schedule-exam">Schedule exam</a>}
+        <TeacherScheduledExams exams={exams} nowMs={nowMs} groupId={groupId} mayCancel={mayCancel} />
+        {maySchedule && (
+          <TeacherWorkspaceSection title="Schedule exam" id="schedule-exam">
+            <div className="tv7-editor">
+              <ScheduleExamForm groupId={group.id} levels={levels.map(({ id, orderIndex, name }) => ({ id, orderIndex, name }))} />
+            </div>
+          </TeacherWorkspaceSection>
+        )}
+      </div>
     </TeacherGroupShell>
   );
 }
