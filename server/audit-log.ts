@@ -84,19 +84,24 @@ export async function recordAuditLog(input: RecordAuditLogInput): Promise<void> 
 /** Paginated institute activity log for admins (newest first). */
 export async function listInstituteAuditLogs(
   admin: AdminContext,
-  options: { page?: number; action?: AuditAction | null } = {},
+  options: {
+    page?: number;
+    action?: AuditAction | null;
+    dates?: { gte?: Date; lt?: Date };
+  } = {},
 ): Promise<PaginatedList<AuditLogListItem>> {
   const { skip, take, page, pageSize } = paginationBounds(options.page ?? 1);
 
   const where = {
     instituteId: admin.instituteId,
     ...(options.action ? { action: options.action } : {}),
+    ...(options.dates ? { createdAt: options.dates } : {}),
   };
 
   const [rows, total] = await Promise.all([
     prisma.auditLog.findMany({
       where,
-      orderBy: { createdAt: "desc" },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       skip,
       take,
       select: {

@@ -2,6 +2,8 @@
 
 ## বর্তমান অবস্থান
 
+- Institute Admin V7-এ mobile bottom navigation, Dashboard, Groups, People, Curriculum, Activity, Reports, Settings, Notifications ও Flash workspace-এর কাজ release report-এ আছে। Local synthetic PostgreSQL ও browser evidence সংরক্ষিত। Physical-device, Linux staging ও visual sign-off release follow-up। [Admin V7 report](ADMIN_V7_RELEASE_REPORT_BN.md)
+
 - SwiftMath V7 Teacher Phase 01-এ mobile AppShell, Teacher design tokens ও Dashboard, Student Directory এবং Homework Review reference workflows প্রস্তুত। Local test gates পাস। Visual sign-off, physical-device QA ও staging follow-up বাকি। Phase 02-এর route map audit-এ আছে। [Phase 01 report](TEACHER_V7_PHASE_01_REPORT_BN.md) · [Route audit](TEACHER_V7_PHASE_01_AUDIT_BN.md)
 - Teacher Phase 01-এর final reference হলো direct navigation ও updated review workflow-সহ refined version। তিন যুগের screenshot, scoring, test evidence এবং physical-device checklist মূল report-এই আছে। [Final refinement](TEACHER_V7_PHASE_01_REPORT_BN.md#phase-01-final-refinement) · [Comparison gallery](../.data/teacher-v7-refine/index.html)
 - Phase 02-এর stakeholder authorization পাওয়া গেছে। Teacher Portal-এর implementation, route audit, same-account review recovery ও release follow-up এক জায়গায় আছে। Physical PWA, private Blob staging এবং stakeholder evaluation-এর কাজ Phase 03 blueprint-এ। [Phase 02 report](TEACHER_V7_PHASE_02_REPORT_BN.md) · [Coverage](TEACHER_V7_PHASE_02_COVERAGE_BN.md)

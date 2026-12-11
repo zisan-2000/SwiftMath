@@ -6,7 +6,7 @@ import type { PrecacheEntry, SerwistGlobalConfig } from "serwist";
 import { Serwist } from "serwist";
 
 import { PLATFORM_ICON_URLS } from "../lib/constants";
-import { purgeCachedTeacherPages, secureRuntimeCaching } from "../lib/pwa-runtime-caching";
+import { purgeCachedStaffPages, secureRuntimeCaching } from "../lib/pwa-runtime-caching";
 
 declare global {
   interface WorkerGlobalScope extends SerwistGlobalConfig {
@@ -38,7 +38,7 @@ const serwist = new Serwist({
 serwist.addEventListeners();
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(purgeCachedTeacherPages(self.caches, self.location.origin));
+  event.waitUntil(purgeCachedStaffPages(self.caches, self.location.origin));
 });
 
 self.addEventListener("message", (event) => {

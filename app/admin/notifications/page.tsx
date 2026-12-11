@@ -21,7 +21,7 @@ export default async function AdminNotificationsPage({
       institute={institute}
       role={Role.ADMIN}
       searchParams={searchParams}
-      subtitle="Institute alerts such as bank-only coverage issues."
+      subtitle="Review institute alerts and manage your notification preferences."
       cardTitle="Admin inbox"
     />
   );

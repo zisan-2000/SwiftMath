@@ -81,12 +81,11 @@ describe("role-specific refinement interactions", () => {
       ),
     );
     expect(container.querySelector(".outcome-value")?.textContent).toBe("75%");
-    const day = container.querySelector<HTMLButtonElement>(
-      '[aria-label="Thu, 2026-11-12: 0 finished sessions"]',
-    )!;
+    const day = container.querySelector('time[datetime="2026-11-12"]')!.closest("button")!;
     await act(async () => day.click());
     expect(day.getAttribute("aria-pressed")).toBe("true");
     expect(container.querySelector(".outcome-value")?.textContent).toBe("—");
+    expect(container.textContent).toContain("No finished attempts");
     expect(container.querySelector('a[href="/admin/reports"]')).toBeNull();
     await click("Reset to full week");
     expect(container.querySelector(".outcome-value")?.textContent).toBe("75%");

@@ -13,10 +13,11 @@ import { EmptyState } from "@/components/ui/empty-state";
 
 type StudentProgressPanelProps = {
   progress: StudentProgressData;
+  levelLabel?: string;
 };
 
 /** Read-only stats, speed breakdown, and recent attempts for a student. */
-export function StudentProgressPanel({ progress }: StudentProgressPanelProps) {
+export function StudentProgressPanel({ progress, levelLabel = "Current level" }: StudentProgressPanelProps) {
   const { student, recentSessions, stats } = progress;
   const currentSpeed = stats.speedAtCurrentLevel ?? stats.speedAll;
 
@@ -24,7 +25,7 @@ export function StudentProgressPanel({ progress }: StudentProgressPanelProps) {
     <>
       <div className="mb-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-8">
         <StatCard
-          label="Current level"
+          label={levelLabel}
           value={
             student.currentLevel
               ? `${student.currentLevel.orderIndex}. ${student.currentLevel.name}`
@@ -78,7 +79,7 @@ export function StudentProgressPanel({ progress }: StudentProgressPanelProps) {
           </h2>
           <Card className="mb-8">
             <CardContent className="p-0">
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto" role="region" aria-label="Speed by level table" tabIndex={0}>
                 <table className="w-full min-w-[520px] text-sm">
                   <thead>
                     <tr className="border-b border-border bg-muted/40 text-left text-muted-foreground">

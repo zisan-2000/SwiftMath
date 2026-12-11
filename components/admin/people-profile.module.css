@@ -1,0 +1,24 @@
+.profile :global(.text-muted-foreground\/80) {
+  color: var(--muted-foreground);
+}
+
+.profile :global(.bg-muted.text-muted-foreground),
+.profile :global(.bg-primary\/10.text-primary) {
+  color: var(--foreground);
+}
+
+.profile :global(.bg-success\/10.text-success) {
+  color: #166138;
+}
+
+.profile :global(.bg-warning\/15.text-warning) {
+  color: #754711;
+}
+
+:global(.dark) .profile :global(.bg-success\/10.text-success) {
+  color: #8bdcaa;
+}
+
+:global(.dark) .profile :global(.bg-warning\/15.text-warning) {
+  color: #f7ce90;
+}

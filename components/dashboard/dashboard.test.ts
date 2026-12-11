@@ -27,12 +27,13 @@ const stats = {
   hasPerfectScore: false,
 };
 const admin: AdminDashboardProps = {
-  instituteName: "Test institute",
   teachers: 2,
   students: 10,
   groups: 3,
   levels: 4,
   academicLevels: 2,
+  studentsWithoutGroup: 3,
+  groupsWithoutTeacher: 1,
   practice,
   onboarding: null,
   activity: [],
@@ -103,7 +104,9 @@ afterEach(() => vi.restoreAllMocks());
 describe("role dashboard presentation from actual service-shaped data", () => {
   it("shows the admin's actual enrollment, curriculum and seven-day analytics", () => {
     const html = renderToString(createElement(AdminDashboard, admin));
-    expect(html).toContain("Test institute");
+    expect(html).toContain("Assignment coverage");
+    expect(html).toContain('aria-label="Students in groups" min="0" max="10" value="7"');
+    expect(html).toContain('aria-label="Groups with a teacher" min="0" max="3" value="2"');
     expect(html).toContain("75%");
     expect(html).toContain("Active academic levels");
     expect(html).toContain("Practice sub-levels");
@@ -139,7 +142,7 @@ describe("role dashboard presentation from actual service-shaped data", () => {
     );
     expect(html).not.toContain('href="/admin/reports"');
     expect(html).not.toContain("Recent activity");
-    expect(html).not.toContain("Practice, at a glance");
+    expect(html).not.toContain("Practice trends");
   });
   it("renders audit events as text and preserves their timestamp", () => {
     const html = renderToString(

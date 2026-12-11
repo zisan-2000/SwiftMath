@@ -1,200 +1,149 @@
-import { Activity } from "lucide-react";
-import { ManagementWorkspace } from "./management-workspace";
+import Link from "next/link";
+import { Activity, ArrowRight, BookOpen, Boxes, GraduationCap, Layers, Users } from "lucide-react";
 import type { InstitutePracticeAnalytics } from "@/server/analytics";
 import type { AdminOnboardingStep } from "@/lib/admin-onboarding";
 import { AdminOnboardingChecklist } from "@/components/admin/onboarding-checklist";
+import { ManagementWorkspace } from "./management-workspace";
 import { AdminPracticeInsights } from "./admin-practice-insights";
-import {
-  DashboardLink,
-  DashboardMetric,
-  DashboardNotice,
-  DashboardSection,
-  DashboardSparkline,
-} from "./dashboard-primitives";
+import { DashboardLink, DashboardNotice } from "./dashboard-primitives";
+import styles from "./admin-dashboard.module.css";
 
 export interface AdminDashboardProps {
-  instituteName: string;
   teachers: number;
   students: number;
   groups: number;
   levels: number;
   academicLevels: number;
+  studentsWithoutGroup: number;
+  groupsWithoutTeacher: number;
   practice: InstitutePracticeAnalytics | null;
   onboarding: AdminOnboardingStep[] | null;
-  activity:
-    | { id: string; summary: string; actorName: string; createdAt: string }[]
-    | null;
+  activity: { id: string; summary: string; actorName: string; createdAt: string }[] | null;
   canViewReports: boolean;
 }
 
+const numbers = new Intl.NumberFormat("en");
+const activityTime = new Intl.DateTimeFormat("en-GB", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "Asia/Dhaka",
+});
+
+function CoverageRow({ label, covered, total, href, linkLabel }: {
+  label: string;
+  covered: number;
+  total: number;
+  href: string;
+  linkLabel: string;
+}) {
+  return (
+    <div className={styles.coverageRow}>
+      <div className={styles.coverageHeading}>
+        <h3>{label}</h3>
+        <span>{numbers.format(covered)} / {numbers.format(total)}</span>
+      </div>
+      {total > 0 && (
+        <meter className={styles.meter} aria-label={label} min={0} max={total} value={covered} />
+      )}
+      <DashboardLink href={href}>{linkLabel}</DashboardLink>
+    </div>
+  );
+}
+
 export function AdminDashboard({
-  instituteName,
   teachers,
   students,
   groups,
   levels,
   academicLevels,
+  studentsWithoutGroup,
+  groupsWithoutTeacher,
   practice,
   onboarding,
   activity,
   canViewReports,
 }: AdminDashboardProps) {
+  const people = [
+    { href: "/admin/students", label: "Students", value: students, Icon: GraduationCap },
+    { href: "/admin/teachers", label: "Teachers", value: teachers, Icon: Users },
+    { href: "/admin/groups", label: "Groups", value: groups, Icon: Boxes },
+  ];
   return (
-    <div className="dashboard-page admin-dashboard" data-dashboard="admin">
-      <section className="executive-overview" aria-label="Institute overview">
-        <div className="executive-identity">
-          <p className="dashboard-eyebrow">Institute command center</p>
-          <h2>{instituteName}</h2>
-          <p className="dashboard-caption">
-            People, curriculum and learning outcomes.
-          </p>
-          <div className="executive-people">
-            <div>
-              <strong>{students.toLocaleString("en")}</strong>
-              <span>Students</span>
-            </div>
-            <div>
-              <strong>{teachers}</strong>
-              <span>Teachers</span>
-            </div>
-            <div>
-              <strong>{groups}</strong>
-              <span>Groups</span>
-            </div>
-          </div>
-          <DashboardLink href="/admin/students">Manage students</DashboardLink>
-        </div>
-        <div className="executive-curriculum">
-          <div>
-            <p className="dashboard-eyebrow">Academic structure</p>
-            <h3>Two tracks. One learning system.</h3>
-          </div>
-          <div className="curriculum-track">
-            <span className="curriculum-track-index">A</span>
-            <div>
-              <strong>{academicLevels}</strong>
-              <span>Active academic levels</span>
-            </div>
-            <DashboardLink href="/admin/academic-levels">View</DashboardLink>
-          </div>
-          <div className="curriculum-track">
-            <span className="curriculum-track-index">B</span>
-            <div>
-              <strong>{levels}</strong>
-              <span>Practice sub-levels</span>
-            </div>
-            <DashboardLink href="/admin/levels">View</DashboardLink>
-          </div>
-          <p className="dashboard-caption">
-            Main levels are teacher controlled. Practice and exam progression
-            stays separate.
-          </p>
-        </div>
+    <div className={styles.dashboard} data-dashboard="admin">
+      <section aria-label="Institute totals">
+        <ul className={styles.people}>
+          {people.map(({ href, label, value, Icon }) => (
+            <li key={href}>
+              <Link className={styles.metric} href={href}>
+                <Icon aria-hidden="true" className={styles.metricIcon} />
+                <span className={styles.metricLabel}>{label}</span>
+                <strong>{numbers.format(value)}</strong>
+                <ArrowRight aria-hidden="true" className={styles.arrow} />
+              </Link>
+            </li>
+          ))}
+        </ul>
       </section>
-      {practice && (
-        <AdminPracticeInsights
-          practice={practice}
-          canViewReports={canViewReports}
-        />
-      )}
 
       {onboarding && <AdminOnboardingChecklist steps={onboarding} />}
 
-      {practice && (
-        <DashboardSection
-          eyebrow="The learning pulse"
-          title="Practice, at a glance"
-          description="Finished timed practice · last 7 days"
-        >
-          <div className="dashboard-metric-strip">
-            <DashboardMetric
-              label="Practice sessions"
-              value={practice.totalSessions}
-              detail={`${practice.passedSessions} passed attempts`}
-            >
-              <DashboardSparkline
-                values={practice.daily.map((day) => day.sessions)}
-                label="Actual daily finished practice sessions over the last seven days"
-              />
-            </DashboardMetric>
-            <DashboardMetric
-              label="Pass rate"
-              value={practice.totalSessions ? `${practice.passRate}%` : "—"}
-              detail="Passed / finished attempts"
-            />
-            <DashboardMetric
-              label="Average accuracy"
-              value={practice.totalSessions ? `${practice.avgAccuracy}%` : "—"}
-              detail="Across finished attempts"
-            />
-            <DashboardMetric
-              label="Active practice days"
-              value={`${practice.daily.filter((day) => day.sessions > 0).length} / 7`}
-              detail="Days with a completed session"
-            />
+      <div className={styles.analysis}>
+        {practice && <AdminPracticeInsights practice={practice} canViewReports={canViewReports} />}
+        <section className={styles.panel} aria-labelledby="admin-coverage-heading">
+          <h2 id="admin-coverage-heading">Assignment coverage</h2>
+          <CoverageRow
+            label="Students in groups"
+            covered={Math.max(0, students - studentsWithoutGroup)}
+            total={students}
+            href="/admin/students"
+            linkLabel="Manage students"
+          />
+          <CoverageRow
+            label="Groups with a teacher"
+            covered={Math.max(0, groups - groupsWithoutTeacher)}
+            total={groups}
+            href={groupsWithoutTeacher > 0 ? "/admin/groups?assignment=unassigned" : "/admin/groups"}
+            linkLabel={groupsWithoutTeacher > 0 ? "View unassigned groups" : "Manage groups"}
+          />
+          <div className={styles.curriculum} aria-label="Curriculum">
+            <Link href="/admin/academic-levels"><BookOpen aria-hidden="true" /><span>Active academic levels</span><strong>{numbers.format(academicLevels)}</strong></Link>
+            <Link href="/admin/levels"><Layers aria-hidden="true" /><span>Practice sub-levels</span><strong>{numbers.format(levels)}</strong></Link>
           </div>
-        </DashboardSection>
-      )}
+        </section>
+      </div>
 
-      <DashboardSection
-        eyebrow="Your workspace"
-        title="Keep the institute moving"
-        description="Go straight to the people and tools you need."
-      >
-        <ManagementWorkspace
-          teachers={teachers}
-          students={students}
-          groups={groups}
-          levels={levels}
-          academicLevels={academicLevels}
-          canViewReports={canViewReports}
-        />
-      </DashboardSection>
+      <div className={styles.operations}>
+        <section className={styles.panel} aria-labelledby="admin-workspace-heading">
+          <h2 id="admin-workspace-heading">Management tools</h2>
+          <ManagementWorkspace canViewReports={canViewReports} />
+        </section>
 
-      {activity && (
-        <DashboardSection
-          eyebrow="Across your institute"
-          title="Recent activity"
-          action={
-            <DashboardLink href="/admin/activity">
-              Full activity log
-            </DashboardLink>
-          }
-        >
-          <div className="dashboard-panel">
-            {activity.length ? (
-              <ol className="dashboard-timeline">
+        {activity && (
+          <section className={styles.panel} aria-labelledby="admin-activity-heading">
+            <div className={styles.sectionHeader}>
+              <h2 id="admin-activity-heading">Recent activity</h2>
+              <DashboardLink href="/admin/activity">Full activity log</DashboardLink>
+            </div>
+            {activity.length > 0 ? (
+              <ol className={styles.timeline}>
                 {activity.map((event) => (
                   <li key={event.id}>
-                    <p className="text-sm font-medium leading-relaxed">
-                      {event.summary}
-                    </p>
-                    <p className="dashboard-caption mt-1">
-                      {event.actorName}
-                      <span className="mx-2" aria-hidden="true">
-                        ·
-                      </span>
-                      <time dateTime={event.createdAt}>
-                        {new Date(event.createdAt).toLocaleString("en-GB", {
-                          dateStyle: "medium",
-                          timeStyle: "short",
-                          timeZone: "Asia/Dhaka",
-                        })}{" "}
-                        BST
-                      </time>
+                    <p>{event.summary}</p>
+                    <p className={styles.eventMeta}>
+                      <span>{event.actorName}</span>
+                      <time dateTime={event.createdAt}>{activityTime.format(new Date(event.createdAt))} BST</time>
                     </p>
                   </li>
                 ))}
               </ol>
             ) : (
-              <DashboardNotice title="A fresh start" icon={Activity}>
-                Your institute&apos;s recorded changes will appear here as your
-                team gets to work.
+              <DashboardNotice title="No recent activity" icon={Activity}>
+                Recorded institute changes will appear here.
               </DashboardNotice>
             )}
-          </div>
-        </DashboardSection>
-      )}
+          </section>
+        )}
+      </div>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { NetworkFirst, NetworkOnly } from "serwist";
 
-import { purgeCachedTeacherPages, secureRuntimeCaching } from "@/lib/pwa-runtime-caching";
+import { purgeCachedStaffPages, secureRuntimeCaching } from "@/lib/pwa-runtime-caching";
 
 describe("secureRuntimeCaching", () => {
   it("requests the current same-origin manifest even when a generic cache rule matches it", () => {
@@ -108,26 +108,27 @@ describe("secureRuntimeCaching", () => {
     ).toBe(false);
   });
 
-  it("keeps Teacher pages and RSC requests out of runtime caches", () => {
+  it("keeps Teacher and Institute Admin pages out of runtime caches", () => {
     const [rule] = secureRuntimeCaching([{ matcher: /.*/, handler: new NetworkFirst() }]);
     const matcher = rule!.matcher as (ctx: { url: URL; sameOrigin: boolean }) => boolean;
-    for (const path of ["/teacher", "/teacher/students?_rsc=next", "/teacher/groups/group/homework/review", "/teacher/reports"]) {
+    for (const path of ["/teacher", "/teacher/students?_rsc=next", "/teacher/groups/group/homework/review", "/teacher/reports", "/admin", "/admin/students?_rsc=next", "/admin/reports"]) {
       expect(matcher({ url: new URL(path, "https://example.com"), sameOrigin: true })).toBe(true);
     }
     expect(matcher({ url: new URL("https://unrelated.test/teacher"), sameOrigin: false })).toBe(false);
     expect(rule!.handler).toBeInstanceOf(NetworkOnly);
   });
 
-  it("purges only same-origin Teacher page entries from legacy caches", async () => {
+  it("purges only same-origin Teacher and Institute Admin page entries", async () => {
     const dashboard = new Request("https://example.com/teacher");
     const review = new Request("https://example.com/teacher/groups/group/homework/review?_rsc=next", { headers: { RSC: "1" } });
     const publicPage = new Request("https://example.com/login");
+    const admin = new Request("https://example.com/admin/reports?_rsc=next");
     const otherOrigin = new Request("https://unrelated.test/teacher");
     const html = { keys: async () => [dashboard, publicPage], delete: vi.fn() };
-    const rsc = { keys: async () => [review, otherOrigin], delete: vi.fn() };
+    const rsc = { keys: async () => [review, admin, otherOrigin], delete: vi.fn() };
     const storage = { keys: async () => ["others", "pages-rsc"], open: async (name: string) => name === "others" ? html : rsc };
-    await purgeCachedTeacherPages(storage as unknown as CacheStorage, "https://example.com");
+    await purgeCachedStaffPages(storage as unknown as CacheStorage, "https://example.com");
     expect(html.delete.mock.calls).toEqual([[dashboard]]);
-    expect(rsc.delete.mock.calls).toEqual([[review]]);
+    expect(rsc.delete.mock.calls).toEqual([[review], [admin]]);
   });
 });

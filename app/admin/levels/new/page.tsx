@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 
 import { OperationType } from "@/lib/generated/prisma/enums";
 import { listLevels } from "@/server/admin";
+import { can } from "@/server/permissions";
+import { PERMISSIONS } from "@/lib/permissions";
 import { loadAdminPageContext } from "@/server/admin-page";
 import { AdminPageShell } from "@/components/admin/admin-page-shell";
 import { BackLink } from "@/components/nav/back-link";
@@ -10,7 +13,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { createLevelAction } from "../actions";
 
 export const metadata: Metadata = {
-  title: "New level",
+  title: "New Practice Sub-level",
 };
 
 /**
@@ -21,7 +24,8 @@ export const metadata: Metadata = {
 export default async function NewLevelPage() {
   const { admin, institute } = await loadAdminPageContext();
 
-  const levels = await listLevels(admin.instituteId);
+  if (!(await can(admin, PERMISSIONS.LEVEL_MANAGE))) redirect("/403");
+  const levels = await listLevels(admin.instituteId, { includeArchived: true });
 
   // Suggest the next free order position.
   const nextOrder =
@@ -31,10 +35,10 @@ export default async function NewLevelPage() {
     <AdminPageShell
       user={admin}
       institute={institute}
-      title="New level"
+      title="New Practice Sub-level"
       subtitle="Add a level to your institute's practice curriculum."
     >
-      <BackLink href="/admin/levels">All levels</BackLink>
+      <BackLink href="/admin/levels">All practice sub-levels</BackLink>
 
       <Card>
         <CardContent className="pt-6">

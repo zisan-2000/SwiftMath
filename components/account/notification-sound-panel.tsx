@@ -71,11 +71,7 @@ export function NotificationSoundPanel({ student = false }: { student?: boolean 
           size="sm"
           onClick={handleToggle}
           aria-pressed={enabled}
-          aria-label={
-            student ? `Notification sound ${enabled ? "on" : "muted"}` : enabled
-              ? "Mute notification sound for this browser"
-              : "Enable notification sound for this browser"
-          }
+          aria-label={`${enabled ? "On" : "Muted"} — notification sound`}
         >
           {enabled ? (
             <Volume2 className="h-4 w-4" />

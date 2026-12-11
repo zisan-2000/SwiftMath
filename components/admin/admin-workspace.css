@@ -1,0 +1,67 @@
+.admin-mobile-dock { display: none; }
+[data-admin-workspace] {
+  color: var(--foreground);
+  --muted-foreground: oklch(.51 .016 286);
+}
+.dark [data-admin-workspace] {
+  --muted-foreground: oklch(.75 .015 286);
+  --destructive-foreground: oklch(.16 .035 27);
+}
+[data-admin-workspace] .flash-eyebrow,
+.admin-notification-inbox a[aria-current="true"] { color: var(--foreground); }
+.admin-more-sheet > button:last-child {
+  top: .4rem;
+  right: .5rem;
+  display: grid;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  place-items: center;
+}
+.admin-report-workspace :is(input,select) { min-width: 0; }
+.admin-settings-grid input:not([type="color"]) { min-height: 2.75rem; min-width: 0; }
+.admin-flash-workspace section[id] { scroll-margin-top: 6rem; }
+@media (max-width: 1023px) {
+  [data-admin-workspace] { --admin-dock-height: calc(4rem + env(safe-area-inset-bottom, 0px)); }
+  [data-admin-workspace] > div > main {
+    padding-bottom: calc(var(--admin-dock-height) + 1rem);
+    padding-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right));
+  }
+  [data-admin-workspace] main :is(a,button,input,textarea,select,summary) {
+    scroll-margin-block: 5rem calc(var(--admin-dock-height) + .5rem);
+  }
+  .admin-mobile-dock {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 35;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    min-height: var(--admin-dock-height);
+    border-top: 1px solid var(--border);
+    background: var(--card);
+    padding: .2rem max(.2rem, env(safe-area-inset-right)) max(.2rem, env(safe-area-inset-bottom)) max(.2rem, env(safe-area-inset-left));
+  }
+  .admin-mobile-dock[data-keyboard] { visibility: hidden; }
+  .admin-mobile-dock > :is(a,button) {
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    min-width: 0;
+    min-height: 3.4rem;
+    gap: .25rem;
+    padding: .15rem;
+    border-radius: .65rem;
+    text-align: center;
+    color: var(--foreground);
+    font-size: .6875rem;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+  .admin-mobile-dock > :is(a,button)[aria-current],
+  .admin-mobile-dock > button[aria-expanded="true"] { background: var(--accent); font-weight: 700; }
+  .admin-mobile-dock :is(a,button):focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+  .admin-mobile-dock svg { width: 1.2rem; height: 1.2rem; }
+}
+@media print {
+  .admin-mobile-dock { display: none !important; }
+  [data-admin-workspace] > div > main { padding-bottom: 0; }
+}

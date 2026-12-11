@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
+import { useActionState } from "react";
 import { toast } from "sonner";
 
 import {
@@ -41,20 +41,17 @@ export function AddStudentForm({
   const [state, formAction, pending] = useActionState<
     AddStudentState,
     FormData
-  >(addStudentAction, {});
-
-  const formRef = useRef<HTMLFormElement>(null);
-
-  useEffect(() => {
-    if (state.ok) {
-      formRef.current?.reset();
+  >(async (previous, formData) => {
+    const result = await addStudentAction(previous, formData);
+    if (result.ok) {
       toast.success("Student added");
       onSuccess?.();
     }
-  }, [state, onSuccess]);
+    return result;
+  }, {});
 
   return (
-    <form ref={formRef} action={formAction} className="flex flex-col gap-3">
+    <form action={formAction} className="flex flex-col gap-3">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="flex flex-col gap-1.5 sm:col-span-2">
           <Label htmlFor="admin-student-group">Group</Label>
@@ -121,7 +118,7 @@ export function AddStudentForm({
           />
         </div>
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="admin-student-level">Starting level (optional)</Label>
+          <Label htmlFor="admin-student-level">Starting Practice Sub-level (optional)</Label>
           <select
             id="admin-student-level"
             name="levelId"

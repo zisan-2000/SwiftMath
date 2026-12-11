@@ -61,6 +61,7 @@ export async function listInstituteTeachers(
   instituteId: string,
   page: number = 1,
   pageSize: number = DEFAULT_PAGE_SIZE,
+  filters: { search?: string; active?: boolean } = {},
 ): Promise<PaginatedList<{
   id: string;
   name: string;
@@ -73,12 +74,21 @@ export async function listInstituteTeachers(
     page,
     pageSize,
   );
-  const where = { instituteId, role: Role.TEACHER };
+  const query = filters.search?.trim().slice(0, 100);
+  const where = {
+    instituteId,
+    role: Role.TEACHER,
+    isActive: filters.active,
+    ...(query ? { OR: [
+      { name: { contains: query, mode: "insensitive" as const } },
+      { email: { contains: query, mode: "insensitive" as const } },
+    ] } : {}),
+  };
 
   const [items, total] = await Promise.all([
     prisma.user.findMany({
       where,
-      orderBy: { name: "asc" },
+      orderBy: [{ name: "asc" }, { id: "asc" }],
       skip,
       take,
       select: {
@@ -134,7 +144,11 @@ export function getAdminTeacher(admin: AdminContext, teacherId: string) {
       email: true,
       isActive: true,
       createdAt: true,
-      _count: { select: { groupAssignments: true } },
+      groupAssignments: {
+        where: { instituteId: admin.instituteId },
+        orderBy: [{ group: { name: "asc" } }, { groupId: "asc" }],
+        select: { group: { select: { id: true, name: true } } },
+      },
     },
   });
 }
@@ -205,13 +219,14 @@ export async function updateAdminTeacher(
 export async function resetUserPassword(
   admin: AdminContext,
   userId: string,
+  role: "TEACHER" | "STUDENT",
   newPassword: string,
 ): Promise<boolean> {
   const target = await prisma.user.findFirst({
     where: {
       id: userId,
       instituteId: admin.instituteId,
-      role: { in: [Role.TEACHER, Role.STUDENT] },
+      role,
     },
     select: { id: true },
   });
@@ -231,27 +246,22 @@ export async function resetUserPassword(
 export async function setUserActive(
   admin: AdminContext,
   userId: string,
+  role: "TEACHER" | "STUDENT",
   isActive: boolean,
 ): Promise<boolean> {
   if (userId === admin.id) return false;
 
-  const target = await prisma.user.findFirst({
-    where: {
-      id: userId,
-      instituteId: admin.instituteId,
-      role: { in: [Role.TEACHER, Role.STUDENT] },
-    },
-    select: { id: true },
-  });
-  if (!target) return false;
-
-  await prisma.$transaction(async (tx) => {
-    await tx.user.update({ where: { id: userId }, data: { isActive } });
+  return prisma.$transaction(async (tx) => {
+    const result = await tx.user.updateMany({
+      where: { id: userId, instituteId: admin.instituteId, role },
+      data: { isActive },
+    });
+    if (!result.count) return false;
     if (!isActive) {
       await tx.session.deleteMany({ where: { userId } });
     }
+    return true;
   });
-  return true;
 }
 
 /**
@@ -313,6 +323,7 @@ export function getAdminGroup(admin: AdminContext, groupId: string) {
           email: true,
           contactNumber: true,
           isActive: true,
+          academicLevel: { select: { name: true } },
           currentLevel: { select: { name: true } },
         },
       },
@@ -366,13 +377,15 @@ export async function listInstituteStudents(
   page: number = 1,
   search: string = "",
   pageSize: number = DEFAULT_PAGE_SIZE,
+  filters: { active?: boolean; groupId?: string | null } = {},
 ): Promise<PaginatedList<{
   id: string;
   name: string;
   email: string;
   contactNumber: string | null;
   isActive: boolean;
-  group: { name: string } | null;
+  group: { id: string; name: string } | null;
+  academicLevel: { name: string } | null;
   currentLevel: { name: string; orderIndex: number } | null;
 }>> {
   const { skip, take, page: safePage, pageSize: safeSize } = paginationBounds(
@@ -384,6 +397,8 @@ export async function listInstituteStudents(
   const where = {
     instituteId,
     role: Role.STUDENT,
+    isActive: filters.active,
+    groupId: filters.groupId,
     ...(query
       ? {
           OR: [
@@ -399,7 +414,7 @@ export async function listInstituteStudents(
   const [items, total] = await Promise.all([
     prisma.user.findMany({
       where,
-      orderBy: { name: "asc" },
+      orderBy: [{ name: "asc" }, { id: "asc" }],
       skip,
       take,
       select: {
@@ -408,7 +423,8 @@ export async function listInstituteStudents(
         email: true,
         contactNumber: true,
         isActive: true,
-        group: { select: { name: true } },
+        group: { select: { id: true, name: true } },
+        academicLevel: { select: { name: true } },
         currentLevel: { select: { name: true, orderIndex: true } },
       },
     }),

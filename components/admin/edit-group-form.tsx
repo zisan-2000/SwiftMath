@@ -1,7 +1,6 @@
 "use client";
 
-import { useActionState, useEffect } from "react";
-import { toast } from "sonner";
+import { useActionState, useState } from "react";
 
 import {
   updateGroupAction,
@@ -35,21 +34,16 @@ export function EditGroupForm({
   canManage?: boolean;
   teachers: TeacherOption[];
 }) {
+  const [name, setName] = useState(defaultName);
   const [state, formAction, pending] = useActionState<EditGroupState, FormData>(
     updateGroupAction.bind(null, groupId),
     { revision: defaultRevision },
   );
 
-  useEffect(() => {
-    if (state.ok) {
-      toast.success("Group updated");
-    }
-  }, [state]);
-
   return (
     <form action={formAction}>
       <fieldset
-        disabled={pending || !canManage}
+        disabled={pending}
         className="flex flex-col gap-4"
       >
         <input
@@ -62,7 +56,10 @@ export function EditGroupForm({
           <Input
             id="edit-group-name"
             name="name"
-            defaultValue={defaultName}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            readOnly={!canManage}
+            className="h-11 text-base"
             required
           />
         </div>
@@ -70,14 +67,10 @@ export function EditGroupForm({
         <TeacherAssignmentPicker
           teachers={teachers}
           defaultTeacherIds={defaultTeacherIds}
-          readOnly={!canAssign}
+          readOnly={!canAssign || !canManage}
         />
 
-        {!canAssign && (
-          <FormMessage variant="error">
-            Teacher assignments are read-only for your account.
-          </FormMessage>
-        )}
+        {state.ok && !pending && <div role="status"><FormMessage variant="success">Group updated</FormMessage></div>}
         {state.error && (
           <>
             <FormMessage variant="error">{state.error}</FormMessage>
@@ -91,9 +84,9 @@ export function EditGroupForm({
           </>
         )}
 
-        <Button type="submit" disabled={pending}>
+        {canManage && <Button type="submit" disabled={pending} className="min-h-11 self-start">
           {pending ? "Saving…" : "Save changes"}
-        </Button>
+        </Button>}
       </fieldset>
     </form>
   );

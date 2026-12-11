@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect } from "react";
+import { useActionState } from "react";
 import { toast } from "sonner";
 
 import {
@@ -26,11 +26,11 @@ export function InstituteSettingsForm({
   const [state, formAction, pending] = useActionState<
     UpdateInstituteSettingsState,
     FormData
-  >(updateInstituteSettingsAction, {});
-
-  useEffect(() => {
-    if (state.ok) toast.success("Institute settings saved");
-  }, [state.ok]);
+  >(async (previous, formData) => {
+    const result = await updateInstituteSettingsAction(previous, formData);
+    if (result.ok) toast.success("Institute settings saved.");
+    return result;
+  }, {});
 
   return (
     <form action={formAction} className="flex max-w-lg flex-col gap-4">

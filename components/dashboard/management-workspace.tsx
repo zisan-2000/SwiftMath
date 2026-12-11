@@ -13,14 +13,6 @@ import {
 } from "lucide-react";
 import { ActionWorkspace, type WorkspaceAction } from "./dashboard-primitives";
 
-export interface ManagementWorkspaceProps {
-  teachers: number;
-  students: number;
-  groups: number;
-  levels: number;
-  academicLevels: number;
-  canViewReports: boolean;
-}
 const categories = [
   { id: "all", label: "All tools" },
   { id: "people", label: "People" },
@@ -30,13 +22,8 @@ const categories = [
 
 /** Filter tools, not student records: all destinations keep their existing guards. */
 export function ManagementWorkspace({
-  teachers,
-  students,
-  groups,
-  levels,
-  academicLevels,
   canViewReports,
-}: ManagementWorkspaceProps) {
+}: { canViewReports: boolean }) {
   const [category, setCategory] = useState<string>("all");
   const [query, setQuery] = useState("");
   const actions: (WorkspaceAction & { category: string; keywords: string })[] =
@@ -44,9 +31,8 @@ export function ManagementWorkspace({
       {
         href: "/admin/teachers",
         label: "Teaching team",
-        description: "People behind the progress",
+        description: "Teacher accounts and permissions",
         icon: Users,
-        value: teachers,
         category: "people",
         keywords: "teachers staff",
       },
@@ -55,7 +41,6 @@ export function ManagementWorkspace({
         label: "Students",
         description: "Accounts, groups & academic levels",
         icon: GraduationCap,
-        value: students,
         category: "people",
         keywords: "learners",
       },
@@ -64,7 +49,6 @@ export function ManagementWorkspace({
         label: "Groups",
         description: "Classes & teacher assignments",
         icon: Boxes,
-        value: groups,
         category: "people",
         keywords: "classes",
       },
@@ -73,7 +57,6 @@ export function ManagementWorkspace({
         label: "Practice curriculum",
         description: "Sub-levels & question banks",
         icon: Layers,
-        value: levels,
         category: "curriculum",
         keywords: "levels questions",
       },
@@ -82,14 +65,13 @@ export function ManagementWorkspace({
         label: "Academic levels",
         description: "Teacher-controlled main levels",
         icon: BookMarked,
-        value: academicLevels,
         category: "curriculum",
         keywords: "main level",
       },
       {
         href: "/admin/notifications",
         label: "Notifications",
-        description: "Stay connected to your institute",
+        description: "Institute updates",
         icon: Bell,
         category: "operations",
         keywords: "updates alerts",
@@ -129,7 +111,7 @@ export function ManagementWorkspace({
               key={item.id}
               aria-pressed={category === item.id}
               onClick={() => setCategory(item.id)}
-              className={`min-h-8 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-ring ${category === item.id ? "border-primary/20 bg-primary/10 text-primary" : "border-transparent text-muted-foreground hover:bg-accent"}`}
+              className={`min-h-11 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-ring ${category === item.id ? "border-primary/20 bg-primary/10 text-primary" : "border-transparent text-muted-foreground hover:bg-accent"}`}
             >
               {item.label}
             </button>
@@ -138,7 +120,7 @@ export function ManagementWorkspace({
         <label className="relative block min-w-0 xl:w-56">
           <span className="sr-only">Find a management tool</span>
           <Search
-            className="pointer-events-none absolute left-3 top-2.5 size-4 text-muted-foreground"
+            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
             aria-hidden="true"
           />
           <input
@@ -146,7 +128,7 @@ export function ManagementWorkspace({
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Find a tool…"
-            className="h-9 w-full rounded-lg border border-border bg-card pl-9 pr-3 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="h-11 w-full rounded-lg border border-border bg-card pl-9 pr-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
         </label>
       </div>

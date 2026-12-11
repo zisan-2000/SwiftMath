@@ -119,6 +119,26 @@ export async function NotificationsInboxShell({
     </NotificationsPageShell>
   );
 
+  if (role === Role.ADMIN) return (
+    <NotificationsPageShell user={user} institute={institute} subtitle={subtitle}>
+      <section aria-labelledby="admin-inbox" className="admin-notification-inbox overflow-hidden rounded-xl border bg-card">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b p-4 sm:p-5">
+          <div>
+            <h2 id="admin-inbox" className="text-base font-semibold">{cardTitle}</h2>
+            <p className="mt-1 text-sm text-muted-foreground"><strong className="text-foreground">{unreadCount} unread</strong> · {notifications.total} in this view</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <MarkAllReadButton disabled={unreadCount === 0} />
+            <Button asChild variant="outline" size="sm">
+              <Link href="/account#browser-push"><Settings aria-hidden="true" /> Alert settings</Link>
+            </Button>
+          </div>
+        </header>
+        {inbox}
+      </section>
+    </NotificationsPageShell>
+  );
+
   return (
     <NotificationsPageShell
       user={user}

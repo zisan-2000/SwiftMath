@@ -9,6 +9,7 @@ import {
   type BumpCurriculumVersionState,
 } from "@/app/admin/settings/actions";
 import { formatCurriculumVersionLabel } from "@/lib/curriculum-version";
+import { formatDhakaDateTime } from "@/lib/dhaka-date-time";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -40,9 +41,11 @@ function BumpButton() {
 export function CurriculumVersionPanel({
   active,
   history,
+  canPublish,
 }: {
   active: CurriculumVersionSummary;
   history: CurriculumVersionHistoryRow[];
+  canPublish: boolean;
 }) {
   return (
     <div className="flex flex-col gap-6">
@@ -57,14 +60,12 @@ export function CurriculumVersionPanel({
           for audit but are not picked.
         </p>
         <p className="mt-1 text-xs text-muted-foreground">
-          Active since{" "}
-          {active.publishedAt.toLocaleString(undefined, {
-            dateStyle: "medium",
-            timeStyle: "short",
-          })}
+          Active since {formatDhakaDateTime(active.publishedAt)}
         </p>
       </div>
 
+      {canPublish && <details className="rounded-lg border p-4">
+      <summary className="cursor-pointer text-sm font-semibold">Start a new curriculum version</summary>
       <form
         action={async (formData) => {
           const result: BumpCurriculumVersionState =
@@ -80,7 +81,7 @@ export function CurriculumVersionPanel({
             })}`,
           );
         }}
-        className="flex flex-col gap-3"
+        className="mt-4 flex flex-col gap-3"
       >
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="curriculum-version-label">
@@ -95,11 +96,12 @@ export function CurriculumVersionPanel({
           />
         </div>
         <p className="text-xs text-muted-foreground">
-          Starting a new version clears the live bank until you publish questions
-          into the new generation. Draft rows are unaffected.
+          New practice and exams will use the new version. Publish questions into it
+          to make them available. Existing attempts retain their version.
         </p>
         <BumpButton />
       </form>
+      </details>}
 
       {history.length > 1 && (
         <div>

@@ -34,17 +34,16 @@ export function CreateGroupDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button>
+        <Button className="min-h-11">
           <Plus className="h-4 w-4" />
           Create group
         </Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="p-4 sm:p-6">
         <DialogHeader>
           <DialogTitle>Create a group</DialogTitle>
           <DialogDescription>
-            Name the group and assign one or more teachers. Students can be added
-            afterward.
+            {canAssign ? "Name the group and choose any teachers to assign." : "Name the group so you can add students to it."}
           </DialogDescription>
         </DialogHeader>
         <CreateGroupForm

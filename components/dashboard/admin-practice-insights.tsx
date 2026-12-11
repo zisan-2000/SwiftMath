@@ -9,7 +9,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { ArrowUpRight, ChartNoAxesCombined } from "lucide-react";
+import { ChartNoAxesCombined } from "lucide-react";
 import type { InstitutePracticeAnalytics } from "@/server/analytics";
 import { practiceDaySeries } from "@/lib/dashboard-insights";
 import { MeasuredChart } from "@/components/ui/measured-chart";
@@ -26,6 +26,8 @@ export function AdminPracticeInsights({
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const gradient = useId().replace(/:/g, "");
   const days = practiceDaySeries(practice.daily);
+  const peak = Math.max(1, ...days.map((day) => day.sessions));
+  const activeDays = days.filter((day) => day.sessions > 0).length;
   const selected = days.find((day) => day.date === selectedDate);
   const total = selected?.sessions ?? practice.totalSessions;
   const passed = selected?.passed ?? practice.passedSessions;
@@ -33,15 +35,15 @@ export function AdminPracticeInsights({
   return (
     <section
       className="executive-analytics"
-      aria-label="Institute practice intelligence"
+      aria-labelledby="admin-practice-heading"
     >
       <div className="executive-chart">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="dashboard-eyebrow">Practice intelligence / 7 days</p>
-            <h2 className="mt-1.5 text-lg font-semibold tracking-tight">
-              How learning is moving
+            <h2 id="admin-practice-heading" className="text-lg font-semibold tracking-tight">
+              Practice trends
             </h2>
+            <p className="dashboard-caption">Standard practice · last 7 days</p>
           </div>
           <div
             className="insight-switch"
@@ -65,18 +67,18 @@ export function AdminPracticeInsights({
             ))}
           </div>
         </div>
-        <div className="chart-series-key" aria-label="Chart series">
+        {practice.totalSessions > 0 && <div className="chart-series-key">
           <span>
-            <i className="bg-primary" />
+            <i className="bg-[var(--admin-plot)]" />
             {view === "sessions" ? "Finished attempts" : "Daily pass rate"}
           </span>
           {view === "sessions" && (
             <span>
-              <i className="bg-success" />
+              <i className="bg-[var(--admin-positive)]" />
               Passed attempts
             </span>
           )}
-        </div>
+        </div>}
         {practice.totalSessions > 0 ? (
           <MeasuredChart
             label={
@@ -94,12 +96,12 @@ export function AdminPracticeInsights({
                 <linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1">
                   <stop
                     offset="0%"
-                    stopColor="var(--primary)"
+                    stopColor="var(--admin-plot)"
                     stopOpacity={0.22}
                   />
                   <stop
                     offset="100%"
-                    stopColor="var(--primary)"
+                    stopColor="var(--admin-plot)"
                     stopOpacity={0}
                   />
                 </linearGradient>
@@ -143,18 +145,19 @@ export function AdminPracticeInsights({
                 type="monotone"
                 dataKey={view}
                 name={view === "sessions" ? "Finished sessions" : "Pass rate"}
-                stroke="var(--primary)"
+                stroke="var(--admin-plot)"
                 fill={`url(#${gradient})`}
                 strokeWidth={2.5}
                 isAnimationActive={false}
                 connectNulls={false}
+                dot={view === "passRate" ? { r: 3, fill: "var(--admin-plot)" } : false}
               />
               {view === "sessions" && (
                 <Area
                   type="monotone"
                   dataKey="passed"
                   name="Passed sessions"
-                  stroke="var(--success)"
+                  stroke="var(--admin-positive)"
                   fill="transparent"
                   strokeWidth={2}
                   isAnimationActive={false}
@@ -175,7 +178,7 @@ export function AdminPracticeInsights({
             </p>
           </div>
         )}
-        <div
+        {practice.totalSessions > 0 && <div
           className="analytics-day-selector"
           role="group"
           aria-label="Inspect a practice day"
@@ -185,35 +188,27 @@ export function AdminPracticeInsights({
               type="button"
               key={day.date}
               aria-pressed={selectedDate === day.date}
-              aria-label={`${day.label}, ${day.date}: ${day.sessions} finished sessions`}
-              onClick={() =>
-                setSelectedDate(selectedDate === day.date ? null : day.date)
-              }
+              onClick={() => setSelectedDate((date) => date === day.date ? null : day.date)}
             >
               <span>{day.label}</span>
               <strong>{day.sessions}</strong>
+              <span className="sr-only"> finished sessions on <time dateTime={day.date}>{day.date}</time></span>
               <span
                 className="day-volume"
                 aria-hidden="true"
                 style={{
-                  height: `${4 + (day.sessions / Math.max(1, ...days.map((d) => d.sessions))) * 16}px`,
+                  height: `${(day.sessions / peak) * 18}px`,
                 }}
               />
             </button>
           ))}
-        </div>
+        </div>}
       </div>
       <aside
         className="executive-outcomes"
         aria-label="Practice outcome breakdown"
       >
-        <div className="flex items-center justify-between gap-3">
-          <p className="dashboard-eyebrow">Outcome snapshot</p>
-          <ArrowUpRight
-            className="size-4 text-muted-foreground"
-            aria-hidden="true"
-          />
-        </div>
+        <h3 className="text-sm font-semibold">Attempt outcomes</h3>
         <div aria-live="polite">
           <p className="mt-3 text-xs text-muted-foreground">
             {selected ? `${selected.label} · ${selected.date}` : "All 7 days"}
@@ -221,13 +216,13 @@ export function AdminPracticeInsights({
           <strong className="outcome-value">
             {rate == null ? "—" : `${rate}%`}
           </strong>
-          <p className="dashboard-caption">of finished attempts passed</p>
+          <p className="dashboard-caption">{total ? "of finished attempts passed" : "No finished attempts"}</p>
           <div
             className="outcome-bar"
             role="img"
             aria-label={`${passed} passed, ${Math.max(0, total - passed)} did not pass`}
           >
-            <span style={{ width: `${rate ?? 0}%` }} />
+            <span style={{ width: `${rate ?? 0}%`, background: "var(--admin-positive)" }} />
           </div>
           <dl className="outcome-list">
             <div>
@@ -248,14 +243,21 @@ export function AdminPracticeInsights({
               <dt>Finished attempts</dt>
               <dd>{total}</dd>
             </div>
+            {!selected && total > 0 && (
+              <>
+                <div>
+                  <dt>Average accuracy</dt>
+                  <dd>{practice.avgAccuracy}%</dd>
+                </div>
+                <div>
+                  <dt>Active practice days</dt>
+                  <dd>{activeDays} / {days.length}</dd>
+                </div>
+              </>
+            )}
           </dl>
         </div>
         <div className="executive-outcome-footer">
-          <p className="dashboard-caption">
-            {selected
-              ? "Selected-day results. Choose the day again to see the full week."
-              : "Attempt outcomes, not a count of active students. Class marks and exam results stay separate."}
-          </p>
           {selected && (
             <button
               type="button"

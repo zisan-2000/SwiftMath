@@ -31,6 +31,8 @@ export default async function AdminDashboardPage() {
     groups,
     levels,
     academicLevels,
+    studentsWithoutGroup,
+    groupsWithoutTeacher,
     practice,
     finishedSessions,
     activity,
@@ -40,6 +42,8 @@ export default async function AdminDashboardPage() {
     prisma.group.count({ where: { instituteId } }),
     prisma.level.count({ where: { instituteId, ...ACTIVE_LEVEL_FILTER } }),
     prisma.academicLevel.count({ where: { instituteId, isActive: true } }),
+    prisma.user.count({ where: { instituteId, role: Role.STUDENT, groupId: null } }),
+    prisma.group.count({ where: { instituteId, teacherAssignments: { none: { instituteId } } } }),
     viewAnalytics ? getInstitutePracticeAnalytics(instituteId) : null,
     viewAnalytics
       ? prisma.practiceSession.count({
@@ -71,19 +75,20 @@ export default async function AdminDashboardPage() {
       dashboard
       user={user}
       institute={institute}
-      title="Institute overview"
-      subtitle="A thoughtful view of everything you are building."
+      title={institute?.name ?? "Institute overview"}
+      subtitle={institute ? "Institute overview" : undefined}
       actions={
         <InstallAppButton appName={institute?.name ?? APP_NAME} size="sm" />
       }
     >
       <AdminDashboard
-        instituteName={institute?.name ?? "Your institute"}
         teachers={teachers}
         students={students}
         groups={groups}
         levels={levels}
         academicLevels={academicLevels}
+        studentsWithoutGroup={studentsWithoutGroup}
+        groupsWithoutTeacher={groupsWithoutTeacher}
         practice={practice}
         onboarding={isAdminOnboardingComplete(steps) ? null : steps}
         activity={

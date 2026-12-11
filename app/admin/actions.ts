@@ -13,10 +13,12 @@ import type { ResetPasswordState } from "@/components/reset-password-form";
  */
 export async function resetUserPasswordAction(
   userId: string,
+  targetRole: "TEACHER" | "STUDENT",
   _prevState: ResetPasswordState,
   formData: FormData,
 ): Promise<ResetPasswordState> {
-  const admin = await requireAdminPermission(PERMISSIONS.STUDENT_RESET_PASSWORD);
+  const role = targetRole === "TEACHER" ? "TEACHER" : "STUDENT";
+  const admin = await requireAdminPermission(role === "TEACHER" ? PERMISSIONS.TEACHER_RESET_PASSWORD : PERMISSIONS.STUDENT_RESET_PASSWORD);
 
   const next = String(formData.get("newPassword") ?? "");
   const confirm = String(formData.get("confirmPassword") ?? "");
@@ -28,7 +30,7 @@ export async function resetUserPasswordAction(
     return { error: "Passwords do not match." };
   }
 
-  const ok = await resetUserPassword(admin, userId, next);
+  const ok = await resetUserPassword(admin, userId, role, next);
   if (!ok) {
     return { error: "User not found in your institute." };
   }
@@ -43,14 +45,17 @@ export async function resetUserPasswordAction(
  */
 export async function setUserActiveAction(
   userId: string,
+  targetRole: "TEACHER" | "STUDENT",
   isActive: boolean,
-  _formData: FormData,
-) {
-  void _formData;
-  const admin = await requireAdminPermission(PERMISSIONS.STUDENT_DISABLE);
-
-  await setUserActive(admin, userId, isActive);
-
-  revalidatePath("/admin/teachers");
-  revalidatePath("/admin/students");
+): Promise<{ ok?: boolean; error?: string }> {
+  const role = targetRole === "TEACHER" ? "TEACHER" : "STUDENT";
+  const admin = await requireAdminPermission(role === "TEACHER" ? PERMISSIONS.TEACHER_DISABLE : PERMISSIONS.STUDENT_DISABLE);
+  if (!(await setUserActive(admin, userId, role, isActive))) {
+    return { error: "Account not found in your institute." };
+  }
+  const directory = role === "TEACHER" ? "/admin/teachers" : "/admin/students";
+  revalidatePath(directory);
+  revalidatePath(`${directory}/${userId}`);
+  revalidatePath("/admin/groups", "layout");
+  return { ok: true };
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useOptimistic, useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import {
@@ -12,10 +12,13 @@ import {
 } from "@/app/admin/levels/[levelId]/questions/actions";
 import { LevelQuestionRow } from "@/components/admin/edit-level-question-form";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { QuestionDifficulty, QuestionStatus } from "@/lib/generated/prisma/enums";
 import { applyDragReorder, applyMoveInOrder } from "@/lib/level-question-order";
 import type { QuestionAnalyticsStat } from "@/lib/question-analytics";
 import { BookOpen } from "lucide-react";
+import { matchesStudentName } from "@/lib/student-search";
 
 export interface LevelQuestionRow {
   id: string;
@@ -35,34 +38,48 @@ export function LevelQuestionsList({
   levelId,
   activeVersionNumber,
   questions,
-  reorderEnabled = true,
+  mayManage,
+  mayPublish,
 }: {
   levelId: string;
   activeVersionNumber: number;
   questions: LevelQuestionRow[];
-  reorderEnabled?: boolean;
+  mayManage: boolean;
+  mayPublish: boolean;
 }) {
-  const [items, setItems] = useState(questions);
+  const [items, setOptimisticItems] = useOptimistic(questions);
+  const [query, setQuery] = useState("");
+  const [status, setStatus] = useState("all");
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [dropIndex, setDropIndex] = useState<number | null>(null);
   const [isPending, startTransition] = useTransition();
+  const hasFilter = query.trim() !== "" || status !== "all";
+  const reorderEnabled = mayManage && !hasFilter && items.length > 1;
+  const visible = items.map((question, index) => ({ question, index })).filter(({ question }) => {
+    const state = question.status === QuestionStatus.DRAFT ? "draft"
+      : question.curriculumVersionNumber !== activeVersionNumber ? "previous"
+      : question.isActive ? "live" : "inactive";
+    return (status === "all" || status === state) &&
+      (matchesStudentName(question.prompt, query) || matchesStudentName(question.category ?? "", query));
+  });
 
   if (questions.length === 0) {
     return (
       <EmptyState
         icon={BookOpen}
         title="No bank questions yet"
-        description="Add fixed prompts below. Until the bank has entries, sessions use dynamic generation from level rules."
+        description={mayManage ? "Add a draft question or import questions from CSV." : "This sub-level has no questions in its bank."}
       />
     );
   }
 
-  function persistOrder(nextIds: string[], previousItems: LevelQuestionRow[]) {
+  function persistOrder(nextIds: string[]) {
+    const byId = new Map(items.map((item) => [item.id, item]));
     startTransition(async () => {
+      setOptimisticItems(nextIds.map((id, orderIndex) => ({ ...byId.get(id)!, orderIndex })));
       const result = await reorderLevelQuestionsAction(levelId, nextIds);
       if (result.error) {
         toast.error(result.error);
-        setItems(previousItems);
         return;
       }
       toast.success("Order saved");
@@ -70,14 +87,12 @@ export function LevelQuestionsList({
   }
 
   function handleMove(questionId: string, direction: "up" | "down") {
-    const previousItems = items;
+    if (!reorderEnabled || isPending) return;
     const ids = items.map((item) => item.id);
     const nextIds = applyMoveInOrder(ids, questionId, direction);
     if (!nextIds) return;
 
-    const byId = new Map(items.map((item) => [item.id, item] as const));
-    setItems(nextIds.map((id, orderIndex) => ({ ...byId.get(id)!, orderIndex })));
-    persistOrder(nextIds, previousItems);
+    persistOrder(nextIds);
   }
 
   function handleDragStart(event: React.DragEvent, index: number) {
@@ -97,7 +112,6 @@ export function LevelQuestionsList({
   function handleDrop(index: number) {
     if (!reorderEnabled || dragIndex === null) return;
 
-    const previousItems = items;
     const ids = items.map((item) => item.id);
     const nextIds = applyDragReorder(ids, dragIndex, index);
     setDragIndex(null);
@@ -105,9 +119,7 @@ export function LevelQuestionsList({
 
     if (!nextIds) return;
 
-    const byId = new Map(items.map((item) => [item.id, item] as const));
-    setItems(nextIds.map((id, orderIndex) => ({ ...byId.get(id)!, orderIndex })));
-    persistOrder(nextIds, previousItems);
+    persistOrder(nextIds);
   }
 
   function handleDragEnd() {
@@ -116,13 +128,41 @@ export function LevelQuestionsList({
   }
 
   return (
-    <ul className="divide-y divide-border">
-      {items.map((q, index) => (
+    <>
+      <div className="space-y-3 border-b border-border p-4">
+        <div className="flex flex-wrap gap-3">
+          <div className="min-w-0 flex-[2_1_13rem] space-y-1.5">
+            <Label htmlFor="bank-search">Search bank questions</Label>
+            <Input id="bank-search" type="search" value={query} onChange={(event) => setQuery(event.target.value)}
+              className="h-11 text-base" placeholder="Prompt or category" />
+          </div>
+          <div className="min-w-0 flex-[1_1_9rem] space-y-1.5">
+            <Label htmlFor="bank-status">Question status</Label>
+            <select id="bank-status" value={status} onChange={(event) => setStatus(event.target.value)}
+              className="h-11 w-full rounded-md border border-input bg-background px-3 text-base">
+              <option value="all">All questions</option>
+              <option value="live">Live</option>
+              <option value="draft">Draft</option>
+              <option value="inactive">Disabled</option>
+              <option value="previous">Previous version</option>
+            </select>
+          </div>
+        </div>
+        <p role="status" className="text-sm text-muted-foreground">{visible.length} of {items.length} questions shown</p>
+        {mayManage && items.length > 1 && <p className="text-xs text-muted-foreground">
+          {hasFilter ? "Clear search and filters to reorder the full bank." : "Drag or use the arrows to reorder this list. Session questions are selected independently."}
+        </p>}
+      </div>
+      {visible.length === 0 ? <p className="p-4 text-sm">No matching questions.</p> :
+      <ul className="divide-y divide-border">
+      {visible.map(({ question: q, index }) => (
         <LevelQuestionRow
           key={q.id}
           levelId={levelId}
           activeVersionNumber={activeVersionNumber}
           question={q}
+          mayManage={mayManage}
+          mayPublish={mayPublish}
           position={index + 1}
           reorderEnabled={reorderEnabled}
           reorderPending={isPending}
@@ -158,6 +198,7 @@ export function LevelQuestionsList({
           }}
         />
       ))}
-    </ul>
+      </ul>}
+    </>
   );
 }

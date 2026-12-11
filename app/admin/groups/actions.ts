@@ -29,6 +29,7 @@ export async function createGroupAction(
   }
 
   revalidatePath("/admin/groups", "layout");
+  revalidatePath("/admin");
   revalidatePath("/teacher", "layout");
   revalidatePath("/admin/teachers");
   return { ok: true };

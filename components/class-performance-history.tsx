@@ -69,7 +69,7 @@ export function ClassPerformanceHistory({
               className="border-0"
             />
           ) : (
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto" role="region" aria-label="Class performance records" tabIndex={0}>
               <table className="w-full min-w-[560px] text-sm">
                 <thead>
                   <tr className="border-b border-border bg-muted/40 text-left text-muted-foreground">

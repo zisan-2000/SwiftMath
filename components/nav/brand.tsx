@@ -54,7 +54,7 @@ export function Brand({
     <Link
       href={roleHomePath(role)}
       onNavigate={onNavigate}
-      aria-label={`${instituteName} ${APP_NAME}`}
+      aria-label={role === "ADMIN" ? undefined : `${instituteName} ${APP_NAME}`}
       className={cn(
         "flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         className,

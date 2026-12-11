@@ -36,8 +36,8 @@ export function AdminLevelShell({
       actions={actions}
       subNav={<AdminLevelSubNav levelId={levelId} />}
     >
-      <BackLink href="/admin/levels">All levels</BackLink>
-      <div className="mt-6">{children}</div>
+      <BackLink href="/admin/levels">All practice sub-levels</BackLink>
+      <div className="mt-4">{children}</div>
     </AppShell>
   );
 }

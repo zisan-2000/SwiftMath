@@ -70,12 +70,13 @@ export function UserMenu({
   const { busy, handleSignOut } = useUserSignOut(user.role);
   const { resolvedTheme, setTheme } = useTheme();
   const dark = resolvedTheme === "dark";
+  const admin = user.role === "ADMIN";
 
   return (
     <DropdownMenu modal={!student}>
       <DropdownMenuTrigger
         disabled={busy}
-        aria-label={compact ? `${initials(user.name)} ${user.name} ${user.role.toLowerCase()} account menu` : `Account menu for ${user.name}`}
+        aria-label={admin ? undefined : compact ? `${initials(user.name)} ${user.name} ${user.role.toLowerCase()} account menu` : `Account menu for ${user.name}`}
         data-compact-account={compact || undefined}
         className={cn(
           "flex min-h-9 items-center gap-2 rounded-full py-1 pl-1 pr-2 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 sm:rounded-xl sm:py-1.5 sm:pl-2 sm:pr-3",
@@ -85,6 +86,7 @@ export function UserMenu({
         <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground" aria-hidden="true">
           {student ? <UserIcon size={16} aria-hidden="true" /> : initials(user.name)}
         </span>
+        {admin && <span className="sr-only sm:hidden">Account menu for {user.name}</span>}
         <span className="hidden min-w-0 sm:block">
           <span className="block max-w-[10rem] truncate text-sm font-medium leading-tight text-foreground">
             {user.name}

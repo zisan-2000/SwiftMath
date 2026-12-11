@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { QuestionStatus } from "@/lib/generated/prisma/enums";
+import { PERMISSIONS } from "@/lib/permissions";
+import { can } from "@/server/permissions";
 import { listLevelQuestions } from "@/server/question-bank";
 import { getLevelQuestionAnalytics } from "@/server/question-analytics";
 import { getActiveCurriculumVersion } from "@/server/curriculum-version";
@@ -32,10 +34,12 @@ export default async function LevelQuestionsPage({
   const { levelId } = await params;
   const { admin, institute, level } = await loadAdminLevelPageContext(levelId);
 
-  const [questions, activeVersion, questionAnalytics] = await Promise.all([
+  const [questions, activeVersion, questionAnalytics, manage, publish] = await Promise.all([
     listLevelQuestions(admin, levelId),
     getActiveCurriculumVersion(admin.instituteId),
     getLevelQuestionAnalytics(admin, levelId),
+    can(admin, PERMISSIONS.QUESTION_MANAGE),
+    can(admin, PERMISSIONS.QUESTION_PUBLISH),
   ]);
 
   if (!activeVersion) {
@@ -51,6 +55,8 @@ export default async function LevelQuestionsPage({
   const draftBankCount = questions.filter(
     (q) => q.status === QuestionStatus.DRAFT,
   ).length;
+  const mayManage = !level.archivedAt && manage;
+  const mayPublish = !level.archivedAt && publish;
 
   return (
     <AdminLevelShell
@@ -58,8 +64,9 @@ export default async function LevelQuestionsPage({
       institute={institute}
       levelId={levelId}
       levelName={level.name}
-      subtitle="Institute-owned fixed questions. Teachers can disable items per group."
+      subtitle="Question bank · Practice Sub-level"
     >
+      <div className="grid gap-3 md:grid-cols-2">
       <ActiveCurriculumVersionBanner
         active={{
           versionNumber: activeVersion.versionNumber,
@@ -70,12 +77,12 @@ export default async function LevelQuestionsPage({
       />
 
       <LevelBankCoverageBanner
-        className="mt-4"
         sessionQuestionCount={level.questionCount}
         totalBankCount={questions.length}
         activeBankCount={activeBankCount}
         bankOnly={level.bankOnly}
       />
+      </div>
 
       {draftBankCount > 0 && (
         <p className="mt-3 text-sm text-muted-foreground">
@@ -84,23 +91,19 @@ export default async function LevelQuestionsPage({
         </p>
       )}
 
-      <Card className="mt-6">
-        <CardHeader className="border-b border-border">
+      {mayManage && <nav aria-label="Question bank actions" className="mt-3 flex flex-wrap gap-x-5">
+        <a href="#add-question" className="inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-4">Add question</a>
+        <a href="#import-questions" className="inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-4">Import CSV</a>
+      </nav>}
+      {level.archivedAt && <p className="mt-3 rounded-lg border border-border bg-card p-3 text-sm">This bank is read-only while the sub-level is archived. Restore the sub-level from Settings to edit questions.</p>}
+      <Card id="bank-questions" className="mt-4 scroll-mt-24">
+        <CardHeader className="px-4 py-3.5 sm:px-5">
           <CardTitle className="text-base">
             Bank questions ({questions.length})
           </CardTitle>
-          <p className="text-sm text-muted-foreground">
-            Drag the handle or use the arrows to set list order (admin reference
-            only — sessions still pick randomly). Graded attempts on bank
-            questions show attempt counts and success rates below (review drills
-            excluded).
-          </p>
         </CardHeader>
         <CardContent className="p-0">
           <LevelQuestionsList
-            key={questions
-              .map((q) => `${q.id}:${q.orderIndex}:${q.status}:${q.isActive}`)
-              .join("|")}
             levelId={level.id}
             activeVersionNumber={activeVersion.versionNumber}
             questions={questions.map((q) => ({
@@ -115,14 +118,19 @@ export default async function LevelQuestionsPage({
               curriculumVersionNumber: q.curriculumVersion?.versionNumber ?? null,
               analytics: questionAnalytics.get(q.id),
             }))}
-            reorderEnabled={!level.archivedAt}
+            mayManage={mayManage}
+            mayPublish={mayPublish}
           />
         </CardContent>
       </Card>
 
-      {!level.archivedAt && (
-        <>
-          <Card className="mt-8">
+      {mayManage && (
+        <div className="mt-5 grid items-start gap-4 md:grid-cols-2">
+          <Card id="add-question" className="min-w-0 scroll-mt-24">
+            <CardHeader><CardTitle className="text-base">Add question</CardTitle></CardHeader>
+            <CardContent><AddLevelQuestionForm levelId={level.id} /></CardContent>
+          </Card>
+          <Card id="import-questions" className="min-w-0 scroll-mt-24">
             <CardHeader>
               <CardTitle className="text-base">Import from CSV</CardTitle>
               <p className="text-sm text-muted-foreground">
@@ -134,21 +142,7 @@ export default async function LevelQuestionsPage({
             </CardContent>
           </Card>
 
-          <Card className="mt-8">
-            <CardHeader>
-              <CardTitle className="text-base">Add question</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <AddLevelQuestionForm levelId={level.id} />
-            </CardContent>
-          </Card>
-        </>
-      )}
-
-      {level.archivedAt && (
-        <p className="mt-6 text-sm text-muted-foreground">
-          This level is archived — restore it from Settings to add bank questions.
-        </p>
+        </div>
       )}
     </AdminLevelShell>
   );

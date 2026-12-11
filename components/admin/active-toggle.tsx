@@ -1,50 +1,51 @@
 "use client";
 
-import { useFormStatus } from "react-dom";
-import { toast } from "sonner";
-
+import { useActionState, useState } from "react";
 import { setUserActiveAction } from "@/app/admin/actions";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { FormMessage } from "@/components/ui/form-message";
 
-function ToggleButton({ isActive }: { isActive: boolean }) {
-  const { pending } = useFormStatus();
-  return (
-    <Button
-      type="submit"
-      size="sm"
-      variant={isActive ? "outline" : "secondary"}
-      disabled={pending}
-      className={cn(
-        isActive
-          ? "border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
-          : "border-success/30 text-success hover:bg-success/10",
-      )}
-    >
-      {isActive ? "Disable" : "Enable"}
-    </Button>
-  );
-}
-
-/**
- * Enable/disable toggle for a teacher or student. Wraps the server action to
- * pop a toast once it resolves (the row stays put and just flips state).
- */
-export function ActiveToggle({
-  userId,
-  isActive,
-}: {
+export function ActiveToggle({ userId, targetRole, isActive }: {
   userId: string;
+  targetRole: "TEACHER" | "STUDENT";
   isActive: boolean;
 }) {
+  const [open, setOpen] = useState(false);
+  const [state, action, pending] = useActionState(async () => {
+    const result = await setUserActiveAction(userId, targetRole, !isActive);
+    if (result.ok) setOpen(false);
+    return result;
+  }, {});
+  const label = isActive ? "Disable account" : "Enable account";
+
   return (
-    <form
-      action={async (formData) => {
-        await setUserActiveAction(userId, !isActive, formData);
-        toast.success(isActive ? "Account disabled" : "Account enabled");
-      }}
-    >
-      <ToggleButton isActive={isActive} />
-    </form>
+    <Dialog open={open} onOpenChange={(nextOpen) => { if (!pending) setOpen(nextOpen); }}>
+      <DialogTrigger asChild>
+        <Button type="button" variant="outline" className="min-h-11">{label}</Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{label}?</DialogTitle>
+          <DialogDescription>
+            {isActive ? "This signs the user out and blocks sign-in until the account is enabled again." : "This restores access under the account’s current permissions."}
+          </DialogDescription>
+        </DialogHeader>
+        <form action={action} className="space-y-3">
+          {state.error && <FormMessage variant="error">{state.error}</FormMessage>}
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button type="button" variant="outline" disabled={pending}>Cancel</Button>
+            </DialogClose>
+            <Button type="submit" disabled={pending} variant={isActive ? "destructive" : "default"}>
+              {pending ? "Saving…" : label}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+      <span className="sr-only" role="status">
+        {state.ok ? (isActive ? "Account enabled" : "Account disabled") : ""}
+      </span>
+    </Dialog>
   );
 }

@@ -17,7 +17,7 @@ export function AdminLevelSubNav({ levelId }: { levelId: string }) {
   return (
     <nav
       aria-label="Level sections"
-      className="-mx-1 flex gap-1 overflow-x-auto border-b border-border pb-px"
+      className="flex flex-wrap gap-1 border-b border-border pb-px"
     >
       {ADMIN_LEVEL_NAV.map((item) => {
         const isActive = item.id === active;
@@ -27,9 +27,9 @@ export function AdminLevelSubNav({ levelId }: { levelId: string }) {
             href={item.href(levelId)}
             aria-current={isActive ? "page" : undefined}
             className={cn(
-              "shrink-0 rounded-t-md px-3 py-2 text-sm font-medium transition-colors",
+              "inline-flex min-h-11 items-center rounded-t-md px-3 py-2 text-sm font-medium transition-colors",
               isActive
-                ? "border-b-2 border-primary text-primary"
+                ? "border-b-2 border-current text-foreground"
                 : "text-muted-foreground hover:text-foreground",
             )}
           >

@@ -8,8 +8,8 @@ export function ExportStudentsButton() {
   return (
     <Button asChild variant="outline">
       <Link href="/admin/students/export">
-        <Download className="h-4 w-4" />
-        Export CSV
+        <Download className="h-4 w-4" aria-hidden="true" />
+        Export all students (CSV)
       </Link>
     </Button>
   );

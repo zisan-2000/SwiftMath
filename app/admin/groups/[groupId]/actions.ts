@@ -31,6 +31,7 @@ export async function updateGroupAction(
   }
 
   revalidatePath("/admin/groups", "layout");
+  revalidatePath("/admin");
   revalidatePath("/teacher", "layout");
   revalidatePath("/admin/teachers");
   revalidatePath(`/admin/groups/${groupId}`);
@@ -55,6 +56,7 @@ export async function deleteGroupAction(
   }
 
   revalidatePath("/admin/groups", "layout");
+  revalidatePath("/admin");
   revalidatePath("/teacher", "layout");
   revalidatePath("/admin/teachers");
   return { ok: true };

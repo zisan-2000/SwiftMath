@@ -26,14 +26,16 @@ export function SidebarNavWithBadges({
   role,
   onNavigate,
   flashEnabled = false,
+  hiddenHrefs,
 }: {
   role: Role;
   flashEnabled?: boolean;
+  hiddenHrefs?: string[];
   onNavigate?: () => void;
 }) {
   const { navBadges } = useNotificationSync();
 
-  return <SidebarNav role={role} badges={navBadges} onNavigate={onNavigate} flashEnabled={flashEnabled} />;
+  return <SidebarNav role={role} badges={navBadges} onNavigate={onNavigate} flashEnabled={flashEnabled} hiddenHrefs={hiddenHrefs} />;
 }
 
 /**
@@ -45,14 +47,16 @@ export function SidebarNav({
   badges = {},
   onNavigate,
   flashEnabled = false,
+  hiddenHrefs = [],
 }: {
   role: Role;
   flashEnabled?: boolean;
+  hiddenHrefs?: string[];
   badges?: NavBadgeMap;
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
-  const items = NAV_ITEMS[role].filter(item => flashEnabled || !item.href.includes("/flash-anzan"));
+  const items = NAV_ITEMS[role].filter(item => !hiddenHrefs.includes(item.href) && (flashEnabled || !item.href.includes("/flash-anzan")));
   const activeHref = getActiveHref(items, pathname);
   const [showGetAppHint, setShowGetAppHint] = useState(false);
 
@@ -89,7 +93,7 @@ export function SidebarNav({
               className={cn(
                 "group flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 active
-                  ? "bg-primary/10 text-primary ring-1 ring-inset ring-primary/10"
+                  ? cn("bg-primary/10 ring-1 ring-inset ring-primary/10", role === "ADMIN" ? "text-foreground" : "text-primary")
                   : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
               )}
             >
@@ -98,7 +102,7 @@ export function SidebarNav({
                   className={cn(
                     "h-4 w-4 transition-colors",
                     active
-                      ? "text-primary"
+                      ? role === "ADMIN" ? "text-foreground" : "text-primary"
                       : "text-muted-foreground/70 group-hover:text-accent-foreground",
                   )}
                 />

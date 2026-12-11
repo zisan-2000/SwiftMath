@@ -1,41 +1,55 @@
 import type { Metadata } from "next";
+import Form from "next/form";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ScrollText } from "lucide-react";
 
-import { parseAuditActionFilter } from "@/lib/audit-log";
+import {
+  AUDIT_ACTION_FILTER_OPTIONS,
+  formatAuditActionLabel,
+  parseAuditActionFilter,
+  parseAuditDateRange,
+  recentAuditDates,
+} from "@/lib/audit-log";
 import { parsePageParam } from "@/lib/pagination";
+import { PERMISSIONS } from "@/lib/permissions";
 import { listInstituteAuditLogs } from "@/server/audit-log";
 import { loadAdminPageContext } from "@/server/admin-page";
+import { can } from "@/server/permissions";
 import { AdminPageShell } from "@/components/admin/admin-page-shell";
-import { BackLink } from "@/components/nav/back-link";
 import { ActivityLogPanel } from "@/components/admin/activity-log-panel";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { pageHref } from "@/components/ui/pagination-nav";
 
-export const metadata: Metadata = {
-  title: "Activity log",
-};
+export const metadata: Metadata = { title: "Activity log" };
 
-const LIST_PATH = "/admin/activity";
+const basePath = "/admin/activity";
+const presets = [
+  { days: 7, label: "7 days" },
+  { days: 30, label: "30 days" },
+  { days: 60, label: "60 days" },
+  { days: 180, label: "180 days" },
+];
 
 export default async function AdminActivityPage({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string; action?: string }>;
+  searchParams: Promise<{ page?: string; action?: string; from?: string; to?: string }>;
 }) {
   const { admin, institute } = await loadAdminPageContext();
-  const params = await searchParams;
-  const page = parsePageParam(params.page);
-  const actionFilter = parseAuditActionFilter(params.action);
+  if (!(await can(admin, PERMISSIONS.ACTIVITY_VIEW))) redirect("/403");
 
-  const activity = await listInstituteAuditLogs(admin, { page, action: actionFilter });
-
-  if (page > activity.totalPages && activity.total > 0) {
-    const qs = new URLSearchParams();
-    if (activity.totalPages > 1) qs.set("page", String(activity.totalPages));
-    if (actionFilter) qs.set("action", actionFilter);
-    const suffix = qs.toString();
-    redirect(suffix ? `${LIST_PATH}?${suffix}` : LIST_PATH);
+  const { page: pageParam, action, from, to } = await searchParams;
+  const page = parsePageParam(pageParam);
+  const actionFilter = parseAuditActionFilter(action);
+  const query = { action: actionFilter ?? undefined, from, to };
+  const dates = parseAuditDateRange(from, to);
+  const activity = dates
+    ? await listInstituteAuditLogs(admin, { page, action: actionFilter, dates })
+    : null;
+  if (activity && activity.total > 0 && page > activity.totalPages) {
+    redirect(pageHref(basePath, activity.totalPages, query));
   }
 
   return (
@@ -43,41 +57,52 @@ export default async function AdminActivityPage({
       user={admin}
       institute={institute}
       title="Activity log"
-      subtitle="Who changed your question bank, curriculum version, and group overrides."
+      subtitle="Review recorded changes across your institute."
     >
-      <BackLink href="/admin">Back to dashboard</BackLink>
+      <section aria-labelledby="activity-filters" className="space-y-4 rounded-xl border bg-card p-4 sm:p-5">
+        <h2 id="activity-filters" className="text-base font-semibold">Filter activity</h2>
+        <Form action={basePath} key={pageHref(basePath, 1, query)} className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[2fr_1fr_1fr_auto]">
+          <div className="grid min-w-0 gap-2">
+            <Label htmlFor="activity-action">Event type</Label>
+            <select id="activity-action" name="action" defaultValue={actionFilter ?? ""} className="h-11 w-full rounded-md border border-input bg-background px-2 text-sm">
+              <option value="">All events</option>
+              {AUDIT_ACTION_FILTER_OPTIONS.map((event) => (
+                <option key={event} value={event}>{formatAuditActionLabel(event)}</option>
+              ))}
+            </select>
+          </div>
+          <div className="grid min-w-0 gap-2">
+            <Label htmlFor="activity-from">From</Label>
+            <Input className="h-11 min-w-0" id="activity-from" name="from" type="date" defaultValue={from} />
+          </div>
+          <div className="grid min-w-0 gap-2">
+            <Label htmlFor="activity-to">Through</Label>
+            <Input className="h-11 min-w-0" id="activity-to" name="to" type="date" defaultValue={to} />
+          </div>
+          <Button className="h-11" type="submit">Apply filters</Button>
+        </Form>
+        <nav className="flex flex-wrap gap-2" aria-label="Activity date ranges">
+          <Button asChild size="sm" variant={!from && !to ? "secondary" : "outline"}>
+            <Link href={pageHref(basePath, 1, { action: query.action })}>All time</Link>
+          </Button>
+          {presets.map(({ days, label }) => {
+            const range = recentAuditDates(days);
+            return (
+              <Button key={days} asChild size="sm" variant={from === range.from && to === range.to ? "secondary" : "outline"}>
+                <Link href={pageHref(basePath, 1, { ...range, action: query.action })}>{label}</Link>
+              </Button>
+            );
+          })}
+          {(actionFilter || from || to) && <Button asChild size="sm" variant="ghost"><Link href={basePath}>Clear filters</Link></Button>}
+        </nav>
+        <p className="text-xs text-muted-foreground">Dates and times use Bangladesh time.</p>
+      </section>
 
-      <p className="mt-6 text-sm text-muted-foreground">
-        Immutable-style audit trail for question control. Teacher disable actions
-        are included so you can answer “who turned off this question for Group A?”
-      </p>
-
-      <div className="mt-6">
-        <ActivityLogPanel
-          basePath={LIST_PATH}
-          items={activity.items}
-          page={activity.page}
-          pageSize={activity.pageSize}
-          total={activity.total}
-          totalPages={activity.totalPages}
-          actionFilter={actionFilter}
-        />
+      <div className="mt-5">
+        {activity
+          ? <ActivityLogPanel {...activity} basePath={basePath} query={query} />
+          : <p role="alert" className="rounded-lg border border-destructive/30 p-4 text-sm text-destructive">Choose valid dates. The end date must be on or after the start date.</p>}
       </div>
-
-      <div className="mt-6 flex flex-wrap gap-2">
-        <Button asChild variant="outline" size="sm">
-          <Link href="/admin/levels">Question bank levels</Link>
-        </Button>
-        <Button asChild variant="outline" size="sm">
-          <Link href="/admin/settings">Curriculum settings</Link>
-        </Button>
-      </div>
-
-      <p className="mt-6 flex items-center gap-2 text-xs text-muted-foreground">
-        <ScrollText className="size-3.5 shrink-0" aria-hidden />
-        Events are recorded server-side when admins or teachers change question
-        control settings.
-      </p>
     </AdminPageShell>
   );
 }

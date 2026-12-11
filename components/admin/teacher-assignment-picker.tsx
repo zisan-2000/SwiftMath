@@ -24,6 +24,7 @@ export function TeacherAssignmentPicker({
   const id = useId();
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(() => new Set(defaultTeacherIds));
+  const selectedTeachers = teachers.filter((teacher) => selected.has(teacher.id));
   const search = query.trim().toLocaleLowerCase();
   const visible = teachers.filter(
     (t) =>
@@ -39,15 +40,22 @@ export function TeacherAssignmentPicker({
     });
   }
   return (
-    <div className="space-y-3">
-      <label htmlFor={id} className="text-sm font-medium">
-        Assigned teachers
-      </label>
+    <div className="space-y-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
+        <label htmlFor={id} className="text-sm font-medium">Search teachers</label>
+        {!readOnly && (
+          <Button type="button" variant="ghost" className="min-h-11" disabled={!selected.size} onClick={() => setSelected(new Set())}>
+            Clear all
+          </Button>
+        )}
+      </div>
       <Input
         id={id}
         type="search"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
+        autoComplete="off"
+        className="h-11 text-base"
         placeholder="Search teachers by name or email…"
       />
       {[...selected].map((teacherId) => (
@@ -58,17 +66,17 @@ export function TeacherAssignmentPicker({
           value={teacherId}
         />
       ))}
-      <div className="flex items-center justify-between gap-2 text-sm">
-        <span role="status">{selected.size} selected</span>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          disabled={readOnly || !selected.size}
-          onClick={() => setSelected(new Set())}
-        >
-          Clear all
-        </Button>
+      <div className="rounded-lg bg-muted/50 p-2.5">
+        <p className="text-sm font-medium" role="status">{selected.size} selected</p>
+        {!!selectedTeachers.length && (
+          <ul aria-label="Selected teachers" className="mt-1 flex flex-wrap gap-1.5">
+            {selectedTeachers.map((teacher) => (
+              <li className="min-w-0 rounded-md border border-border bg-card px-2 py-1 text-sm wrap-anywhere" key={teacher.id}>
+                {teacher.name}
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
       <div
         className="max-h-52 space-y-1 overflow-y-auto rounded-md border p-2"
@@ -78,7 +86,7 @@ export function TeacherAssignmentPicker({
         {visible.map((teacher) => (
           <label
             key={teacher.id}
-            className="flex cursor-pointer items-center gap-3 rounded-md p-2 hover:bg-accent"
+            className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md p-2 hover:bg-accent"
           >
             <input
               type="checkbox"
@@ -88,14 +96,14 @@ export function TeacherAssignmentPicker({
                 (teacher.isActive === false && !selected.has(teacher.id))
               }
               onChange={() => toggle(teacher.id)}
-              className="size-4 accent-primary"
+              className="size-4 shrink-0 accent-primary"
             />
             <span className="min-w-0 text-sm">
-              <span className="block truncate font-medium">
+              <span className="block font-medium wrap-anywhere">
                 {teacher.name}
                 {teacher.isActive === false ? " (disabled)" : ""}
               </span>
-              <span className="block truncate text-xs text-muted-foreground">
+              <span className="block text-xs text-muted-foreground wrap-anywhere">
                 {teacher.email}
               </span>
             </span>
@@ -103,15 +111,13 @@ export function TeacherAssignmentPicker({
         ))}
         {!visible.length && (
           <p className="p-3 text-sm text-muted-foreground">
-            No matching teachers.
+            {teachers.length ? "No matching teachers." : "No teachers available."}
           </p>
         )}
       </div>
-      <p className="text-xs text-muted-foreground">
-        All assigned teachers share group access within their existing
-        permissions. Removing a teacher revokes group access. You may leave the
-        group unassigned.
-      </p>
+      <p className="text-xs text-muted-foreground">{readOnly
+        ? "Teacher assignments are read-only for your account."
+        : "Removing a teacher revokes their current group access. A group can be left unassigned."}</p>
     </div>
   );
 }

@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import type { LevelQuestionRow } from "@/components/admin/level-questions-list";
 import { formatQuestionAnalyticsLabel } from "@/lib/question-analytics";
 import { ChevronDown, ChevronUp, GripVertical } from "lucide-react";
@@ -20,11 +21,14 @@ import { ChevronDown, ChevronUp, GripVertical } from "lucide-react";
 const SELECT_CLASS =
   "h-9 w-full rounded-md border border-input bg-background px-3 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
-function SaveButton() {
+function QuestionActionButton({ label, variant = "outline" }: {
+  label: string;
+  variant?: "default" | "outline" | "ghost" | "destructive";
+}) {
   const { pending } = useFormStatus();
   return (
-    <Button type="submit" size="sm" disabled={pending}>
-      {pending ? "Saving…" : "Save"}
+    <Button type="submit" size="sm" variant={variant} className="min-h-11" disabled={pending}>
+      {pending ? "Saving…" : label}
     </Button>
   );
 }
@@ -107,8 +111,8 @@ export function EditLevelQuestionForm({
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <SaveButton />
-        <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
+        <QuestionActionButton label="Save" variant="default" />
+        <Button type="button" variant="ghost" className="min-h-11" size="sm" onClick={onCancel}>
           Cancel
         </Button>
       </div>
@@ -121,6 +125,8 @@ export function LevelQuestionRow({
   levelId,
   activeVersionNumber,
   question,
+  mayManage,
+  mayPublish,
   position,
   reorderEnabled = true,
   reorderPending = false,
@@ -142,6 +148,8 @@ export function LevelQuestionRow({
   levelId: string;
   activeVersionNumber: number;
   question: LevelQuestionRow;
+  mayManage: boolean;
+  mayPublish: boolean;
   position: number;
   reorderEnabled?: boolean;
   reorderPending?: boolean;
@@ -162,7 +170,7 @@ export function LevelQuestionRow({
 }) {
   const [editing, setEditing] = useState(false);
 
-  if (editing) {
+  if (editing && mayManage) {
     return (
       <li className="px-5 py-4">
         <EditLevelQuestionForm
@@ -181,36 +189,35 @@ export function LevelQuestionRow({
   const isDraft = question.status === QuestionStatus.DRAFT;
   const isOlderVersion =
     !isDraft &&
-    question.curriculumVersionNumber != null &&
     question.curriculumVersionNumber !== activeVersionNumber;
   const analyticsLabel = formatQuestionAnalyticsLabel(question.analytics);
 
   return (
     <li
-      className={`flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-start sm:justify-between ${
+      className={`space-y-2.5 px-4 py-3.5 sm:px-5 ${
         isDragging ? "opacity-50" : ""
       } ${isDropTarget ? "bg-muted/40" : ""}`}
       onDragOver={reorderEnabled ? onDragOver : undefined}
       onDrop={reorderEnabled ? onDrop : undefined}
     >
       {reorderEnabled && (
-        <div className="flex shrink-0 items-start gap-1 sm:pt-0.5">
+        <div className="flex items-center gap-1">
           <span
             draggable={!reorderPending}
             onDragStart={onDragStart}
             onDragEnd={onDragEnd}
-            aria-label={`Drag question ${position} to reorder`}
+            aria-hidden="true"
             className="inline-flex h-8 w-8 cursor-grab items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground active:cursor-grabbing aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
             aria-disabled={reorderPending}
           >
             <GripVertical className="h-4 w-4" />
           </span>
-          <div className="flex flex-col gap-0.5">
+          <div className="flex gap-0.5">
             <Button
               type="button"
               variant="ghost"
               size="icon"
-              className="h-7 w-7"
+              className="size-11"
               disabled={!canMoveUp || reorderPending}
               aria-label={`Move question ${position} up`}
               onClick={onMoveUp}
@@ -221,7 +228,7 @@ export function LevelQuestionRow({
               type="button"
               variant="ghost"
               size="icon"
-              className="h-7 w-7"
+              className="size-11"
               disabled={!canMoveDown || reorderPending}
               aria-label={`Move question ${position} down`}
               onClick={onMoveDown}
@@ -229,14 +236,14 @@ export function LevelQuestionRow({
               <ChevronDown className="h-4 w-4" />
             </Button>
           </div>
-          <span className="hidden w-6 pt-1 text-center text-xs text-muted-foreground sm:inline">
-            {position}
+          <span className="text-xs text-muted-foreground">
+            Question {position}
           </span>
         </div>
       )}
 
       <div className="min-w-0 flex-1">
-        <p className="font-mono text-sm text-foreground">{question.prompt}</p>
+        <p className="font-mono text-base font-semibold text-foreground wrap-anywhere">{question.prompt}</p>
         <p className="mt-1 text-xs text-muted-foreground">
           Answer: {question.correctAnswer}
           {question.category ? ` · ${question.category}` : ""}
@@ -244,18 +251,18 @@ export function LevelQuestionRow({
         {analyticsLabel ? (
           <p className="mt-1 text-xs text-muted-foreground">{analyticsLabel}</p>
         ) : (
-          <p className="mt-1 text-xs text-muted-foreground/80">
+          <p className="mt-1 text-xs text-muted-foreground">
             No graded attempts yet
           </p>
         )}
         <div className="mt-2 flex flex-wrap gap-2">
           <Badge variant="secondary">{difficultyLabel}</Badge>
           {isDraft ? (
-            <Badge variant="warning">Draft</Badge>
+            <Badge variant="outline">Draft</Badge>
           ) : isOlderVersion ? (
-            <Badge variant="muted">v{question.curriculumVersionNumber}</Badge>
+            <Badge variant="outline">{question.curriculumVersionNumber == null ? "Unversioned" : `Previous version · v${question.curriculumVersionNumber}`}</Badge>
           ) : (
-            !question.isActive && <Badge variant="muted">Inactive</Badge>
+            !question.isActive && <Badge variant="outline">Disabled</Badge>
           )}
           {!isDraft && !isOlderVersion && question.isActive && (
             <Badge variant="secondary">Live</Badge>
@@ -263,26 +270,25 @@ export function LevelQuestionRow({
         </div>
       </div>
 
-      <div className="flex shrink-0 flex-wrap gap-2">
-        <Button
+      {(mayManage || mayPublish) && <div className="flex flex-wrap gap-2">
+        {mayManage && <Button
           type="button"
           variant="outline"
           size="sm"
+          className="min-h-11"
           onClick={() => setEditing(true)}
         >
           Edit
-        </Button>
+        </Button>}
         {isDraft ? (
-          <form action={onPublish}>
+          mayPublish && <form action={onPublish}>
             <input type="hidden" name="levelId" value={levelId} />
             <input type="hidden" name="questionId" value={question.id} />
-            <Button type="submit" size="sm">
-              Publish
-            </Button>
+            <QuestionActionButton label="Publish" variant="default" />
           </form>
         ) : (
           <>
-            <form action={onToggleActive}>
+            {mayManage && <form action={onToggleActive}>
               <input type="hidden" name="levelId" value={levelId} />
               <input type="hidden" name="questionId" value={question.id} />
               <input
@@ -290,27 +296,34 @@ export function LevelQuestionRow({
                 name="isActive"
                 value={question.isActive ? "false" : "true"}
               />
-              <Button type="submit" variant="outline" size="sm">
-                {question.isActive ? "Disable" : "Enable"}
-              </Button>
-            </form>
-            <form action={onUnpublish}>
+              <QuestionActionButton label={question.isActive ? "Disable" : "Enable"} />
+            </form>}
+            {mayPublish && <form action={onUnpublish}>
               <input type="hidden" name="levelId" value={levelId} />
               <input type="hidden" name="questionId" value={question.id} />
-              <Button type="submit" variant="ghost" size="sm">
-                Move to draft
-              </Button>
-            </form>
+              <QuestionActionButton label="Move to draft" variant="ghost" />
+            </form>}
           </>
         )}
-        <form action={onDelete}>
-          <input type="hidden" name="levelId" value={levelId} />
-          <input type="hidden" name="questionId" value={question.id} />
-          <Button type="submit" variant="ghost" size="sm">
-            Delete
-          </Button>
-        </form>
-      </div>
+        {mayManage && <Dialog>
+          <DialogTrigger asChild><Button type="button" variant="ghost" size="sm" className="min-h-11">Delete</Button></DialogTrigger>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Delete question?</DialogTitle>
+              <DialogDescription>This removes the question from the bank.</DialogDescription>
+            </DialogHeader>
+            <p className="text-sm font-medium wrap-anywhere">{question.prompt}</p>
+            <form action={onDelete}>
+              <input type="hidden" name="levelId" value={levelId} />
+              <input type="hidden" name="questionId" value={question.id} />
+              <DialogFooter>
+                <DialogClose asChild><Button type="button" variant="outline">Cancel</Button></DialogClose>
+                <QuestionActionButton label="Delete question" variant="destructive" />
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>}
+      </div>}
     </li>
   );
 }

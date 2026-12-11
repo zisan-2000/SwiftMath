@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { can } from "@/server/permissions";
+import { PERMISSIONS } from "@/lib/permissions";
 
 import { loadAdminLevelPageContext } from "@/server/admin-page";
 import { AdminLevelShell } from "@/components/admin/admin-level-shell";
@@ -29,6 +31,7 @@ export default async function AdminLevelSettingsPage({
   const { admin, institute, level } = await loadAdminLevelPageContext(levelId);
 
   const isArchived = level.archivedAt != null;
+  const mayManage = await can(admin, PERMISSIONS.LEVEL_MANAGE);
   const action = updateLevelAction.bind(null, level.id);
 
   return (
@@ -38,7 +41,7 @@ export default async function AdminLevelSettingsPage({
       levelId={levelId}
       levelName={level.name}
       subtitle={
-        isArchived
+        !mayManage ? "Your account has read-only access to these rules." : isArchived
           ? "Archived — restore below to edit curriculum rules again."
           : "Changes apply to new practice sessions started after saving."
       }
@@ -49,7 +52,7 @@ export default async function AdminLevelSettingsPage({
         </Badge>
       )}
 
-      {!isArchived && (
+      {mayManage && !isArchived && (
         <Card>
           <CardHeader className="border-b border-border">
             <CardTitle className="text-base">Level rules</CardTitle>
@@ -79,7 +82,7 @@ export default async function AdminLevelSettingsPage({
         </Card>
       )}
 
-      <Card className="mt-8">
+      {mayManage && <Card className="mt-6">
         <CardHeader>
           <CardTitle className="text-base">
             {isArchived ? "Restore level" : "Archive level"}
@@ -93,7 +96,7 @@ export default async function AdminLevelSettingsPage({
             isArchived={isArchived}
           />
         </CardContent>
-      </Card>
+      </Card>}
     </AdminLevelShell>
   );
 }

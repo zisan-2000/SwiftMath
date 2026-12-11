@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
+import { useActionState } from "react";
 import { toast } from "sonner";
 
 import {
@@ -18,21 +18,17 @@ export function AddTeacherForm({ onSuccess }: { onSuccess?: () => void }) {
   const [state, formAction, pending] = useActionState<
     AddTeacherState,
     FormData
-  >(addTeacherAction, {});
-
-  const formRef = useRef<HTMLFormElement>(null);
-
-  // Clear the fields after a successful add (the list re-renders separately).
-  useEffect(() => {
-    if (state.ok) {
-      formRef.current?.reset();
+  >(async (previous, formData) => {
+    const result = await addTeacherAction(previous, formData);
+    if (result.ok) {
       toast.success("Teacher added");
       onSuccess?.();
     }
-  }, [state, onSuccess]);
+    return result;
+  }, {});
 
   return (
-    <form ref={formRef} action={formAction} className="flex flex-col gap-3">
+    <form action={formAction} className="flex flex-col gap-3">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="teacher-name">Full name</Label>

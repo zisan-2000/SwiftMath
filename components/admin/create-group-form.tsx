@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import {
@@ -27,6 +27,7 @@ export function CreateGroupForm({
   onSuccess?: () => void;
   canAssign?: boolean;
 }) {
+  const [name, setName] = useState("");
   const [state, formAction, pending] = useActionState<
     CreateGroupState,
     FormData
@@ -47,18 +48,21 @@ export function CreateGroupForm({
           <Input
             id="admin-group-name"
             name="name"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            className="h-11 text-base"
             placeholder="e.g. Monday Beginners"
             required
           />
         </div>
 
-        <TeacherAssignmentPicker teachers={teachers} readOnly={!canAssign} />
+        {canAssign && <TeacherAssignmentPicker teachers={teachers} />}
 
         {state.error && (
           <FormMessage variant="error">{state.error}</FormMessage>
         )}
 
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" disabled={pending} className="min-h-11">
           {pending ? "Creating…" : "Create group"}
         </Button>
       </fieldset>

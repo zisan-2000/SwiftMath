@@ -19,7 +19,7 @@ interface PaginationNavProps {
 }
 
 /** Build a pagination path while preserving the list's active filters. */
-function pageHref(
+export function pageHref(
   basePath: string,
   page: number,
   query: Record<string, string | undefined>,

@@ -71,7 +71,6 @@ async function Frame({
       instituteName={institute?.name ?? "Institute"}
       instituteLogoUrl={institute?.logoUrl}
       title={title}
-      subtitle={role === Role.TEACHER ? undefined : "A separate path for mental arithmetic. Academic and practice levels stay independent."}
     >
       {children}
     </AppShell>
@@ -92,29 +91,35 @@ export async function FlashTeacherPage({ role }: { role: Role }) {
   const teacher = role === Role.TEACHER;
   return (
     <Frame role={role}>
-      <div className={teacher ? "flash-workspace tv7-flash space-y-8" : "flash-workspace space-y-8"}>
+      <div className={teacher ? "flash-workspace tv7-flash space-y-8" : "flash-workspace admin-flash-workspace space-y-6"}>
         <section className="flash-banner">
-          {!teacher && <p className="flash-eyebrow">See. Remember. Calculate.</p>}
           <h2 className="text-3xl font-semibold tracking-tight">
-            {teacher ? "Mental arithmetic studio" : "Small flashes. Stronger focus."}
+            {teacher ? "Mental arithmetic studio" : "Institute Flash workspace"}
           </h2>
           <p className="max-w-xl text-sm text-muted-foreground">
-            Build a sequence, tune the pace and assign a challenge. Every result
-            belongs to its own Flash Anzan journey.
+            {teacher
+              ? "Build a sequence, tune the pace and assign a challenge. Every result belongs to its own Flash Anzan journey."
+              : "Manage question sets, group assignments and Flash levels."}
           </p>
           {manage && (
             <Button asChild>
               <Link href={`${base}/sets/new`}>+ Create question set</Link>
             </Button>
           )}
-          {teacher && <nav className="tv7-review-actions" aria-label="Flash Anzan workspace">
+          {teacher ? <nav className="tv7-review-actions" aria-label="Flash Anzan workspace">
             {(manage || assign || present) && <a className="tv7-secondary" href="#flash-library">Question library</a>}
             {(assign || report) && <a className="tv7-secondary" href="#flash-assignment-list">{report ? "Assignments and results" : "Assignments"}</a>}
             {levels && <a className="tv7-secondary" href="#flash-levels">Flash levels</a>}
-          </nav>}
+          </nav> : (
+            <nav className="flex flex-wrap gap-2" aria-label="Flash Anzan workspace">
+              {(manage || assign || present) && <Button asChild variant="outline"><a href="#flash-library">Question library</a></Button>}
+              {(assign || report) && <Button asChild variant="outline"><a href="#flash-assignment-list">{report ? "Assignments and results" : "Assignments"}</a></Button>}
+              {levels && <Button asChild variant="outline"><a href="#flash-levels">Flash levels</a></Button>}
+            </nav>
+          )}
         </section>
         {(manage || assign || present) && (
-          <section id={teacher ? "flash-library" : undefined} aria-label="Question sets" className="space-y-3">
+          <section id="flash-library" aria-label="Question sets" className="space-y-3">
             <h2 className="text-xl font-semibold">Question library</h2>
             <div className={teacher ? "tv7-ledger" : "grid gap-4 sm:grid-cols-2 lg:grid-cols-3"}>
               {workspace.sets.map((set) => (
@@ -152,27 +157,21 @@ export async function FlashTeacherPage({ role }: { role: Role }) {
             )}
           </section>
         )}
-        {assign && (teacher ? (
-          <details className="tv7-disclosure">
-            <summary>Assign Flash Anzan</summary>
+        {(report || assign) && (
+          <section id="flash-assignment-list" className="space-y-4">
+            <h2 className="text-xl font-semibold">
+              {report ? "Assignments & saved results" : "Assignments"}
+            </h2>
+        {assign && (
+          <details className={teacher ? "tv7-disclosure" : "space-y-3 rounded-xl border bg-card p-4"}>
+            <summary className="min-h-8 cursor-pointer font-semibold">Assign Flash Anzan</summary>
             <FlashAssignForm
               sets={workspace.sets.filter((s) => s.status === "PUBLISHED")}
               levels={workspace.levels.filter((l) => l.isActive)}
               groups={workspace.groups}
             />
           </details>
-        ) : (
-          <FlashAssignForm
-            sets={workspace.sets.filter((s) => s.status === "PUBLISHED")}
-            levels={workspace.levels.filter((l) => l.isActive)}
-            groups={workspace.groups}
-          />
-        ))}
-        {(report || assign) && (
-          <section id={teacher ? "flash-assignment-list" : undefined} className="space-y-4">
-            <h2 className="text-xl font-semibold">
-              {report ? "Assignments & saved results" : "Assignments"}
-            </h2>
+        )}
             {!workspace.assignments.length && (
               <p className="text-sm text-muted-foreground">
                 Assignments will appear here with each student’s attempts.
@@ -191,8 +190,8 @@ export async function FlashTeacherPage({ role }: { role: Role }) {
                       {a.recipients.length} recipients
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      Available {teacher ? formatDhakaDateTime(a.opensAt) : a.opensAt.toISOString()}{" "}
-                      {a.dueAt ? `→ ${teacher ? formatDhakaDateTime(a.dueAt) : a.dueAt.toISOString()}` : "· No due time"}
+                      Available {formatDhakaDateTime(a.opensAt)}{" "}
+                      {a.dueAt ? `→ ${formatDhakaDateTime(a.dueAt)}` : "· No due time"}
                     </p>
                   </div>
                   {assign && a.status === "ACTIVE" && (
@@ -218,8 +217,8 @@ export async function FlashTeacherPage({ role }: { role: Role }) {
                                 {t.qualified ? "Qualifying" : "Not qualifying"}
                               </p>
                               <p className="text-xs text-muted-foreground">
-                                {t.startedAt.toISOString()} →{" "}
-                                {t.completedAt?.toISOString() ?? "In progress"}
+                                {formatDhakaDateTime(t.startedAt)} →{" "}
+                                {t.completedAt ? formatDhakaDateTime(t.completedAt) : "In progress"}
                               </p>
                               {t.status !== "IN_PROGRESS" && (
                                 <ol className="mt-2 space-y-1">
@@ -245,7 +244,7 @@ export async function FlashTeacherPage({ role }: { role: Role }) {
           </section>
         )}
         {levels && (
-          <section id={teacher ? "flash-levels" : undefined} className="space-y-4">
+          <section id="flash-levels" className="space-y-4">
             <h2 className="text-xl font-semibold">Independent Flash levels</h2>
             <p className="text-sm text-muted-foreground">
               Students begin at the first active level. Passing the current
@@ -275,7 +274,10 @@ export async function FlashTeacherPage({ role }: { role: Role }) {
                 </div>
               </details>
             ))}
-            {teacher ? <details className="tv7-disclosure"><summary>Add Flash level</summary><FlashLevelForm /></details> : <FlashLevelForm />}
+            <details className={teacher ? "tv7-disclosure" : "space-y-3 rounded-xl border bg-card p-4"}>
+              <summary className="min-h-8 cursor-pointer font-semibold">Add Flash level</summary>
+              <FlashLevelForm />
+            </details>
           </section>
         )}
       </div>

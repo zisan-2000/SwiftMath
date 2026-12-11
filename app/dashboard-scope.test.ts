@@ -86,7 +86,7 @@ beforeEach(() => {
   mocks.nextExam.mockResolvedValue(null);
 });
 describe("dashboard data scope and capability boundaries", () => {
-  it("scopes new academic-level and activity reads to the authenticated institute", async () => {
+  it("scopes academic levels, assignment coverage and activity to the authenticated institute", async () => {
     await AdminDashboardPage();
     expect(mocks.academics).toHaveBeenCalledWith({
       where: { instituteId: "institute-a", isActive: true },
@@ -98,6 +98,12 @@ describe("dashboard data scope and capability boundaries", () => {
       }),
     );
     expect(mocks.analytics).toHaveBeenCalledWith("institute-a");
+    expect(mocks.userCount).toHaveBeenCalledWith({
+      where: { instituteId: "institute-a", role: "STUDENT", groupId: null },
+    });
+    expect(mocks.groupCount).toHaveBeenCalledWith({
+      where: { instituteId: "institute-a", teacherAssignments: { none: { instituteId: "institute-a" } } },
+    });
   });
   it("does not query practice analytics or the activity timeline when denied", async () => {
     mocks.can.mockResolvedValue(false);

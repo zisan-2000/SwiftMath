@@ -14,11 +14,6 @@ describe("admin management tool workspace", () => {
     await act(async () =>
       root.render(
         createElement(ManagementWorkspace, {
-          teachers: 2,
-          students: 10,
-          groups: 3,
-          levels: 4,
-          academicLevels: 2,
           canViewReports: false,
         }),
       ),
@@ -40,10 +35,10 @@ describe("admin management tool workspace", () => {
       input.dispatchEvent(new Event("input", { bubbles: true }));
     });
   }
-  it("shows actual scoped counts and excludes an unauthorized report tool", () => {
+  it("shows the student tool and excludes an unauthorized report tool", () => {
     expect(
       container.querySelector('a[href="/admin/students"]')?.textContent,
-    ).toContain("10");
+    ).toContain("Students");
     expect(container.querySelector('a[href="/admin/reports"]')).toBeNull();
   });
   it("filters destinations by category without leaving the dashboard", async () => {

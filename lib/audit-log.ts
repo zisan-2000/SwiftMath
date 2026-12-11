@@ -1,6 +1,9 @@
 // Audit trail helpers — labels and summary formatting (framework-agnostic).
 
 import { AuditAction } from "@/lib/generated/prisma/enums";
+import { formatDhakaDateTime } from "@/lib/dhaka-date-time";
+import { parseClassDate, todayInDhaka } from "@/lib/class-performance";
+import { dhakaDateTime } from "@/lib/homework-schedule";
 
 /** Truncate long question prompts for log lines. */
 export function truncateAuditPrompt(prompt: string, maxLength = 48): string {
@@ -50,8 +53,18 @@ export function formatAuditActionLabel(action: AuditAction): string {
       return "Class performance recorded";
     case AuditAction.CLASS_PERFORMANCE_UPDATED:
       return "Class performance updated";
-    default:
-      return action;
+    case AuditAction.ACADEMIC_LEVEL_CREATED:
+      return "Academic level created";
+    case AuditAction.ACADEMIC_LEVEL_UPDATED:
+      return "Academic level updated";
+    case AuditAction.STUDENT_ACADEMIC_LEVEL_CHANGED:
+      return "Student academic level changed";
+    case AuditAction.HOMEWORK_SCHEDULE_CREATED:
+      return "Homework schedule created";
+    case AuditAction.HOMEWORK_SCHEDULE_UPDATED:
+      return "Homework schedule updated";
+    case AuditAction.HOMEWORK_SUBMISSION_REVIEWED:
+      return "Homework submission reviewed";
   }
 }
 
@@ -76,6 +89,12 @@ export const AUDIT_ACTION_FILTER_OPTIONS: AuditAction[] = [
   AuditAction.QUESTION_CREATED,
   AuditAction.QUESTION_UPDATED,
   AuditAction.QUESTION_DELETED,
+  AuditAction.ACADEMIC_LEVEL_CREATED,
+  AuditAction.ACADEMIC_LEVEL_UPDATED,
+  AuditAction.STUDENT_ACADEMIC_LEVEL_CHANGED,
+  AuditAction.HOMEWORK_SCHEDULE_CREATED,
+  AuditAction.HOMEWORK_SCHEDULE_UPDATED,
+  AuditAction.HOMEWORK_SUBMISSION_REVIEWED,
 ];
 
 /** Parse `?action=` for the activity log filter. */
@@ -115,23 +134,26 @@ export function parseTeacherActivityGroupFilter(
   return trimmed ? trimmed : null;
 }
 
-/** Build query string for paginated activity links. */
-export function auditActivityHref(
-  basePath: string,
-  page: number,
-  action: AuditAction | null,
-): string {
-  const params = new URLSearchParams();
-  if (page > 1) params.set("page", String(page));
-  if (action) params.set("action", action);
-  const qs = params.toString();
-  return qs ? `${basePath}?${qs}` : basePath;
+/** Format timestamp for activity list rows. */
+export const formatAuditTimestamp = formatDhakaDateTime;
+
+/** A range of Bangladesh calendar days, inclusive of the last day. */
+export function parseAuditDateRange(from?: string, to?: string) {
+  if ((from !== undefined && typeof from !== "string") || (to !== undefined && typeof to !== "string")) return null;
+  const start = from ? parseClassDate(from) : null;
+  const end = to ? parseClassDate(to) : null;
+  if ((from && !start) || (to && !end) || (start && end && start > end)) {
+    return null;
+  }
+  return {
+    gte: start ? dhakaDateTime(start, 0) : undefined,
+    lt: end ? dhakaDateTime(end, 1440) : undefined,
+  };
 }
 
-/** Format timestamp for activity list rows. */
-export function formatAuditTimestamp(date: Date): string {
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(date);
+export function recentAuditDates(days: number, now = new Date()) {
+  const to = todayInDhaka(now);
+  const start = new Date(`${to}T00:00:00Z`);
+  start.setUTCDate(start.getUTCDate() - (days - 1));
+  return { from: start.toISOString().slice(0, 10), to };
 }

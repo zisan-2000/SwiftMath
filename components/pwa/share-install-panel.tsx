@@ -161,7 +161,7 @@ export function ShareInstallPanel({
 
         <p className="text-sm text-muted-foreground">
           Printable Bengali handout for class/WhatsApp:{" "}
-          <Link href={handoutHref} className="text-primary hover:underline">
+          <Link href={handoutHref} className="font-medium text-foreground underline underline-offset-4">
             Student install handout
           </Link>
           . Verbal script is included at the bottom of that document.

@@ -9,7 +9,6 @@ const mocks = vi.hoisted(() => ({ save: vi.fn() }));
 vi.mock("@/app/admin/groups/[groupId]/actions", () => ({
   updateGroupAction: mocks.save,
 }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn() } }));
 
 describe("admin searchable teacher multi-select", () => {
   let root: Root, container: HTMLDivElement;
@@ -66,6 +65,7 @@ describe("admin searchable teacher multi-select", () => {
     );
     expect(names).toHaveLength(3); // Sakib, Sarkar, Disabled (name contains s)
     expect(names.join(" ")).not.toContain("Rakib");
+    expect(container.querySelector('[aria-label="Selected teachers"]')?.textContent).toContain("Rakib");
     const sakib = container.querySelector<HTMLInputElement>(
       'input[type="checkbox"]',
     )!;
@@ -105,7 +105,10 @@ describe("admin searchable teacher multi-select", () => {
     await act(async () => root.render(createElement(EditGroupForm, props)));
     const name =
       container.querySelector<HTMLInputElement>('input[name="name"]')!;
-    name.value = "My unsaved name";
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(name, "My unsaved name");
+      name.dispatchEvent(new Event("input", { bubbles: true }));
+    });
     await act(async () =>
       root.render(
         createElement(EditGroupForm, {
@@ -122,6 +125,20 @@ describe("admin searchable teacher multi-select", () => {
         .value,
     ).toBe("1");
     expect(values()).toEqual(["a"]);
+  });
+
+  it("does not offer group mutations on a read-only settings page", async () => {
+    await act(async () => root.render(createElement(EditGroupForm, {
+      groupId: "shared",
+      defaultName: "Original",
+      defaultTeacherIds: ["a"],
+      defaultRevision: 1,
+      teachers,
+      canManage: false,
+    })));
+    expect(container.querySelector<HTMLInputElement>('input[name="name"]')?.readOnly).toBe(true);
+    expect(container.querySelector<HTMLButtonElement>('button[type="submit"]')).toBeNull();
+    expect(container.querySelector<HTMLInputElement>('input[type="checkbox"]')?.disabled).toBe(true);
   });
   it("advances its revision after a successful save without trusting newer unrelated props", async () => {
     mocks.save.mockResolvedValue({ ok: true, revision: 2 });

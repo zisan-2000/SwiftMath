@@ -1,15 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { GraduationCap, Settings, UserRound, Users } from "lucide-react";
-
+import { ArrowUpRight } from "lucide-react";
 import { loadAdminGroupPageContext } from "@/server/admin-page";
 import { AdminGroupShell } from "@/components/admin/admin-group-shell";
-import { StatCard } from "@/components/stat-card";
-import { Card, CardContent } from "@/components/ui/card";
 
-export async function generateMetadata({
-  params,
-}: {
+export async function generateMetadata({ params }: {
   params: Promise<{ groupId: string }>;
 }): Promise<Metadata> {
   const { groupId } = await params;
@@ -17,36 +12,18 @@ export async function generateMetadata({
   return { title: group.name };
 }
 
-export default async function AdminGroupOverviewPage({
-  params,
-}: {
+export default async function AdminGroupOverviewPage({ params }: {
   params: Promise<{ groupId: string }>;
 }) {
   const { groupId } = await params;
   const { admin, institute, group } = await loadAdminGroupPageContext(groupId);
-
-  const activeStudents = group.students.filter((student) => student.isActive)
-    .length;
-
-  const shortcuts = [
-    {
-      href: `/admin/groups/${groupId}/students`,
-      label: "Students",
-      description: "View roster and open individual progress",
-      icon: Users,
-    },
-    {
-      href: `/admin/groups/${groupId}/settings`,
-      label: "Settings",
-      description: "Edit group name, reassign teacher, delete group",
-      icon: Settings,
-    },
-    ...group.teacherAssignments.map(({ teacher }) => ({
-      href: `/admin/teachers/${teacher.id}`,
-      label: teacher.name,
-      description: "Teacher profile and assigned groups",
-      icon: UserRound,
-    })),  ];
+  const base = `/admin/groups/${groupId}`;
+  const activeStudents = group.students.filter((student) => student.isActive).length;
+  const totals = [
+    ["Students", group._count.students],
+    ["Active students", activeStudents],
+    ["Assigned teachers", group.teacherAssignments.length],
+  ] as const;
 
   return (
     <AdminGroupShell
@@ -54,81 +31,63 @@ export default async function AdminGroupOverviewPage({
       institute={institute}
       groupId={groupId}
       groupName={group.name}
-      subtitle={`${group.teacherAssignments.length} teachers · ${group._count.students} students`}
+      subtitle="Group overview"
     >
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <StatCard
-          label="Students"
-          value={group._count.students}
-          icon={GraduationCap}
-        />
-        <StatCard
-          label="Active students"
-          value={activeStudents}
-          hint={
-            group._count.students > activeStudents
-              ? `${group._count.students - activeStudents} inactive`
-              : undefined
-          }
-          icon={Users}
-        />
-        <StatCard
-          label="Teachers"
-          value={group.teacherAssignments.length}
-          hint={`${group.teacherAssignments.length} assigned teachers`}
-          icon={UserRound}
-        />
-      </div>
+      <dl className="grid grid-cols-3 divide-x divide-border rounded-xl border border-border bg-card">
+        {totals.map(([label, value]) => (
+          <div className="min-w-0 p-3.5 sm:p-5" key={label}>
+            <dt className="text-sm text-muted-foreground wrap-anywhere">{label}</dt>
+            <dd className="mt-1 text-2xl font-semibold tabular-nums wrap-anywhere">{value.toLocaleString("en")}</dd>
+          </div>
+        ))}
+      </dl>
 
-      <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {shortcuts.map((item) => {
-          const Icon = item.icon;
-          return (
-            <Link key={item.href} href={item.href} className="group">
-              <Card className="h-full transition-colors hover:border-primary/40 hover:bg-accent/30">
-                <CardContent className="flex items-start gap-4 p-5">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                    <Icon className="h-5 w-5" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="font-medium text-foreground group-hover:text-primary">
-                      {item.label}
-                    </p>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      {item.description}
-                    </p>
-                  </div>
-                </CardContent>
-              </Card>
+      <div className="mt-5 grid gap-4 sm:grid-cols-2">
+        <section aria-labelledby="group-teachers" className="min-w-0 rounded-xl border border-border bg-card p-4">
+          <div className="flex flex-wrap items-center justify-between gap-x-3">
+            <h2 id="group-teachers" className="font-semibold">Assigned teachers</h2>
+            <Link className="inline-flex min-h-11 items-center rounded-sm text-sm font-medium hover:underline" href={base + "/settings"}>
+              Group settings
             </Link>
-          );
-        })}
-      </div>
-
-      {group.students.length > 0 && (
-        <Card className="mt-8">
-          <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p className="font-medium text-foreground">Recent students</p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {group.students
-                  .slice(0, 3)
-                  .map((student) => student.name)
-                  .join(" · ")}
-                {group.students.length > 3
-                  ? ` · +${group.students.length - 3} more`
-                  : ""}
-              </p>
-            </div>
-            <Link
-              href={`/admin/groups/${groupId}/students`}
-              className="text-sm font-medium text-primary hover:underline"
-            >
+          </div>
+          {group.teacherAssignments.length ? (
+            <ul className="divide-y divide-border">
+              {group.teacherAssignments.map(({ teacher }) => (
+                <li key={teacher.id}>
+                  <Link
+                    href={`/admin/teachers/${teacher.id}`}
+                    className="flex min-h-11 items-center gap-2 rounded-sm py-1 text-sm hover:underline"
+                  >
+                    <span className="min-w-0 flex-1 wrap-anywhere">{teacher.name}</span>
+                    {!teacher.isActive && <span className="text-muted-foreground">Inactive</span>}
+                    <ArrowUpRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="text-sm text-muted-foreground">No teacher assigned.</p>}
+        </section>
+        <section aria-labelledby="group-roster" className="min-w-0 rounded-xl border border-border bg-card p-4">
+          <div className="flex flex-wrap items-center justify-between gap-x-3">
+            <h2 id="group-roster" className="font-semibold">Student roster</h2>
+            <Link className="inline-flex min-h-11 items-center rounded-sm text-sm font-medium hover:underline" href={base + "/students"}>
               View all students
             </Link>
-          </CardContent>
-        </Card>
-      )}
+          </div>
+          {group.students.length ? (
+            <ul className="divide-y divide-border">
+              {group.students.slice(0, 3).map((student) => (
+                <li key={student.id}>
+                  <Link className="flex min-h-11 items-center gap-2 rounded-sm py-1 text-sm hover:underline" href={`/admin/students/${student.id}`}>
+                    <span className="min-w-0 flex-1 wrap-anywhere">{student.name}</span>
+                    <ArrowUpRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="text-sm text-muted-foreground">No students in this group.</p>}
+        </section>
+      </div>
     </AdminGroupShell>
   );
 }

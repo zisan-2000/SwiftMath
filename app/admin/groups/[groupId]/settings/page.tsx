@@ -21,17 +21,15 @@ export default async function AdminGroupSettingsPage({
   const { groupId } = await params;
   const { admin, institute, group } = await loadAdminGroupPageContext(groupId);
 
-  const teachers = await listInstituteTeacherOptions(
-    admin.instituteId,
-    group.teacherAssignments.map(row => row.teacherId),
-  );
-
-  const teacherOptions = teachers.map((teacher) => ({
-    id: teacher.id,
-    name: teacher.name,
-    email: teacher.email,
-    isActive: teacher.isActive,
-  }));
+  const [canManage, hasAssignmentPermission] = await Promise.all([
+    can(admin, PERMISSIONS.GROUP_MANAGE),
+    can(admin, PERMISSIONS.GROUP_ASSIGN_TEACHER),
+  ]);
+  const canAssign = canManage && hasAssignmentPermission;
+  const teacherIds = group.teacherAssignments.map((row) => row.teacherId);
+  const teachers = canAssign
+    ? await listInstituteTeacherOptions(admin.instituteId, teacherIds)
+    : group.teacherAssignments.map(({ teacher }) => teacher);
 
   return (
     <AdminGroupShell
@@ -39,7 +37,7 @@ export default async function AdminGroupSettingsPage({
       institute={institute}
       groupId={groupId}
       groupName={group.name}
-      subtitle="Edit group details or remove an empty group."
+      subtitle={canManage ? "Manage the group name and assigned teachers." : "View group details."}
     >
       <Card>
         <CardHeader>
@@ -49,18 +47,18 @@ export default async function AdminGroupSettingsPage({
           <EditGroupForm
             groupId={group.id}
             defaultName={group.name}
-            defaultTeacherIds={group.teacherAssignments.map(row => row.teacherId)}
+            defaultTeacherIds={teacherIds}
             defaultRevision={group.assignmentRevision}
-            canAssign={await can(admin, PERMISSIONS.GROUP_ASSIGN_TEACHER)}
-            canManage={await can(admin, PERMISSIONS.GROUP_MANAGE)}
-            teachers={teacherOptions}
+            canAssign={canAssign}
+            canManage={canManage}
+            teachers={teachers}
           />
         </CardContent>
       </Card>
 
-      <Card className="mt-8 border-destructive/20">
+      {canManage && <Card className="mt-6 border-border">
         <CardHeader>
-          <CardTitle className="text-base text-destructive">Danger zone</CardTitle>
+          <CardTitle className="text-base">Remove group</CardTitle>
         </CardHeader>
         <CardContent>
           <DeleteAdminGroupSection
@@ -69,7 +67,7 @@ export default async function AdminGroupSettingsPage({
             studentCount={group._count.students}
           />
         </CardContent>
-      </Card>
+      </Card>}
     </AdminGroupShell>
   );
 }

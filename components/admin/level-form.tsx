@@ -1,7 +1,6 @@
 "use client";
 
-import { useActionState, useEffect } from "react";
-import { toast } from "sonner";
+import { useActionState } from "react";
 
 import { OperationType } from "@/lib/generated/prisma/enums";
 import type { LevelFormState } from "@/app/admin/levels/actions";
@@ -38,7 +37,7 @@ interface LevelFormProps {
 
 /** Native <select> styled to match the Input component. */
 const SELECT_CLASS =
-  "flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:border-ring disabled:cursor-not-allowed disabled:opacity-50";
+  "flex h-11 w-full rounded-md border border-input bg-background px-3 text-base shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:border-ring disabled:cursor-not-allowed disabled:opacity-50";
 
 /** Human labels for each operation in the select. */
 const OPERATION_LABELS: Record<OperationType, string> = {
@@ -73,6 +72,7 @@ function NumberField({
         min={min}
         step={1}
         defaultValue={defaultValue}
+        className="h-11 text-base"
         required
       />
       {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
@@ -91,11 +91,6 @@ export function LevelForm({ action, submitLabel, defaults }: LevelFormProps) {
     FormData
   >(action, {});
 
-  // Create redirects on success; edit returns { ok } in place, so toast there.
-  useEffect(() => {
-    if (state.ok) toast.success("Level saved");
-  }, [state]);
-
   return (
     <form action={formAction} className="flex flex-col gap-5">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -106,6 +101,7 @@ export function LevelForm({ action, submitLabel, defaults }: LevelFormProps) {
             name="name"
             placeholder="e.g. Addition I"
             defaultValue={defaults.name}
+            className="h-11 text-base"
             required
           />
         </div>
@@ -127,7 +123,8 @@ export function LevelForm({ action, submitLabel, defaults }: LevelFormProps) {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+      <fieldset className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+        <legend className="mb-3 text-sm font-semibold">Session and progression rules</legend>
         <NumberField
           name="orderIndex"
           label="Order"
@@ -171,7 +168,7 @@ export function LevelForm({ action, submitLabel, defaults }: LevelFormProps) {
           min={0}
           hint="0–100"
         />
-      </div>
+      </fieldset>
 
       <div className="flex items-start gap-3 rounded-lg border border-border bg-muted/30 p-4">
         <input type="hidden" name="bankOnly" value="off" />
@@ -216,10 +213,11 @@ export function LevelForm({ action, submitLabel, defaults }: LevelFormProps) {
         </div>
       </div>
 
-      {state.error && <FormMessage variant="error">{state.error}</FormMessage>}
+      {state.error && <FormMessage variant="error" className="text-foreground">{state.error}</FormMessage>}
+      {state.ok && !pending && <p role="status" className="text-sm font-medium">Sub-level saved.</p>}
 
       <div>
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" disabled={pending} className="min-h-11">
           {pending ? "Saving…" : submitLabel}
         </Button>
       </div>

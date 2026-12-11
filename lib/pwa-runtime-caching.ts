@@ -1,8 +1,8 @@
 import type { RuntimeCaching } from "serwist";
 import { NetworkOnly } from "serwist";
 
-function isTeacherPage(pathname: string) {
-  return pathname === "/teacher" || pathname.startsWith("/teacher/");
+function isStaffWorkspacePage(pathname: string) {
+  return /^\/(teacher|admin)(?:\/|$)/.test(pathname);
 }
 
 /**
@@ -20,22 +20,21 @@ export function secureRuntimeCaching(
           pathname.startsWith("/api/") ||
           pathname.startsWith("/_next/data/") ||
           /^\/(student|account)(?:\/|$)/.test(pathname) ||
-          isTeacherPage(pathname) ||
-          /^\/admin\/flash-anzan(?:\/|$)/.test(pathname)),
+          isStaffWorkspacePage(pathname)),
       handler: new NetworkOnly(),
     },
     ...baseCache,
   ];
 }
 
-export async function purgeCachedTeacherPages(storage: CacheStorage, origin: string) {
+export async function purgeCachedStaffPages(storage: CacheStorage, origin: string) {
   const names = await storage.keys();
   await Promise.all(names.map(async (name) => {
     const cache = await storage.open(name);
     const requests = await cache.keys();
     await Promise.all(requests.map(async (request) => {
       const url = new URL(request.url);
-      if (url.origin === origin && isTeacherPage(url.pathname)) {
+      if (url.origin === origin && isStaffWorkspacePage(url.pathname)) {
         await cache.delete(request);
       }
     }));

@@ -6,7 +6,7 @@ import { PermissionEffect, Role } from "@/lib/generated/prisma/enums";
 import { PERMISSIONS } from "@/lib/permissions";
 import { requireAdminPermission, requirePermission } from "@/lib/session";
 import { setStudentPermissionOverride } from "@/server/user-permissions";
-import { assignStudentAcademicLevel } from "@/server/academic-levels";
+import { AcademicLevelError, assignStudentAcademicLevel } from "@/server/academic-levels";
 import { parseContactNumber } from "@/lib/contact-number";
 import { updateAdminStudentContactNumber } from "@/server/admin";
 import type { StudentContactState } from "@/components/student-contact-form";
@@ -16,15 +16,29 @@ export interface SetStudentPermissionState {
   ok?: boolean;
 }
 
-export async function assignAdminAcademicLevelAction(studentId: string, formData: FormData) {
+export async function assignAdminAcademicLevelAction(
+  studentId: string,
+  _previous: { ok?: boolean; error?: string },
+  formData: FormData,
+): Promise<{ ok?: boolean; error?: string }> {
   const admin = await requireAdminPermission(PERMISSIONS.STUDENT_ASSIGN_ACADEMIC_LEVEL);
-  await assignStudentAcademicLevel(
-    { id: admin.id, instituteId: admin.instituteId, role: Role.ADMIN },
-    studentId,
-    String(formData.get("academicLevelId") ?? "") || null,
-  );
+  const value = formData.get("academicLevelId");
+  if (typeof value !== "string") return { error: "Choose an Academic Level or select Unassigned." };
+  try {
+    await assignStudentAcademicLevel(
+      { id: admin.id, instituteId: admin.instituteId, role: Role.ADMIN },
+      studentId,
+      value || null,
+    );
+  } catch (error) {
+    if (error instanceof AcademicLevelError) return { error: error.message };
+    throw error;
+  }
   revalidatePath(`/admin/students/${studentId}`);
+  revalidatePath("/admin/students");
+  revalidatePath("/admin/groups", "layout");
   revalidatePath("/admin/activity");
+  return { ok: true };
 }
 
 export async function setStudentPermissionAction(

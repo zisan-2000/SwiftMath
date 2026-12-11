@@ -19,6 +19,8 @@ import { StudentBottomNav } from "@/components/student/student-bottom-nav";
 import { StudentHeader } from "@/components/student/v4/student-header";
 import { StudentNavigation } from "@/components/student/v4/student-navigation";
 import { TeacherAppShell } from "@/components/teacher/v7/app-shell";
+import { AdminMobileNav } from "@/components/admin/admin-mobile-nav";
+import "@/components/admin/admin-workspace.css";
 
 interface AppShellProps {
   /** The signed-in user, already fetched + authorised by the page. */
@@ -108,6 +110,14 @@ export async function AppShell({
     );
   }
   const NavComponent = showNotificationSync ? SidebarNavWithBadges : SidebarNav;
+  const adminWorkspace = user.role === "ADMIN";
+  const hiddenAdminHrefs = adminWorkspace
+    ? (await Promise.all([
+        can(user, PERMISSIONS.REPORT_VIEW).then((allowed) => allowed ? null : "/admin/reports"),
+        can(user, PERMISSIONS.ACTIVITY_VIEW).then((allowed) => allowed ? null : "/admin/activity"),
+        showFlash ? null : "/admin/flash-anzan",
+      ])).filter((href) => href !== null)
+    : [];
   const useStudentPortal = studentPortal && user.role === "STUDENT";
   const studentHome = useStudentPortal && dashboard;
   const showDashboardFlashShortcut = dashboard && showFlash && !studentHome;
@@ -117,6 +127,7 @@ export async function AppShell({
       className={cn("app-shell flex min-h-svh", useStudentPortal && "atelier-theme")}
       data-workspace={user.role.toLowerCase()}
       data-student-portal={useStudentPortal || undefined}
+      data-admin-workspace={adminWorkspace || undefined}
     >
       <a
         href="#main-content"
@@ -150,7 +161,7 @@ export async function AppShell({
           />
         </div>
         <div className="flex-1 overflow-y-auto px-3 pb-5">
-          <NavComponent role={user.role} flashEnabled={showFlash} />
+          <NavComponent role={user.role} flashEnabled={showFlash} hiddenHrefs={hiddenAdminHrefs} />
         </div>
         <div className="mx-4 mb-5 border-t border-border pt-4">
           <Link
@@ -177,13 +188,13 @@ export async function AppShell({
             title={title}
           />
         ) : <header className="app-topbar sticky top-0 z-30 flex h-[72px] items-center gap-2 border-b border-border px-4 backdrop-blur-xl sm:gap-3 lg:px-8">
-          <MobileNav
+          {!adminWorkspace && <MobileNav
             role={user.role}
             instituteName={instituteName}
             instituteLogoUrl={instituteLogoUrl}
             showNavBadges={showNotificationSync}
             flashEnabled={showFlash}
-          />
+          />}
           <div className="min-w-0 flex-1 lg:hidden">
             <Brand
               className="app-mobile-brand"
@@ -251,7 +262,10 @@ export async function AppShell({
                   {actions}
                   {showDashboardFlashShortcut && (
                     <Link
-                      className="rounded-xl border border-primary/20 bg-primary/10 px-4 py-2 text-sm font-medium text-primary"
+                      className={cn(
+                        "rounded-xl border border-primary/20 bg-primary/10 px-4 py-2 text-sm font-medium",
+                        user.role === "ADMIN" ? "text-foreground" : "text-primary",
+                      )}
                       href={`/${user.role.toLowerCase()}/flash-anzan`}
                     >
                       Open Flash Anzan →
@@ -266,6 +280,7 @@ export async function AppShell({
         </main>
       </div>
       {useStudentPortal && <StudentBottomNav flashEnabled={showFlash} />}
+      {adminWorkspace && <AdminMobileNav hiddenHrefs={hiddenAdminHrefs} />}
     </div>
   );
 
