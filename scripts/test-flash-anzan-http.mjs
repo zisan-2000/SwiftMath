@@ -245,12 +245,9 @@ try {
   const outsider = await login("outsider");
   await wait(11000);
   const foreign = await login("foreign");
-  check(
-    "Teacher workspace loads",
-    (await page("/teacher/flash-anzan", teacher)).text.includes(
-      "Small flashes. Stronger focus.",
-    ),
-  );
+  const teacherWorkspace = await page("/teacher/flash-anzan", teacher);
+  check("Teacher workspace loads", teacherWorkspace.status === 200 &&
+    teacherWorkspace.text.includes("Mental arithmetic studio") && teacherWorkspace.text.includes("Question library"));
   const rule = {
     name: "Flash 1",
     orderIndex: 1,
@@ -329,12 +326,26 @@ try {
     "Student workspace does not contain answer keys",
     !studentPage.text.includes('"correctAnswer"'),
   );
+  const preparePath = `/student/flash-anzan/prepare/${recipient}`;
+  const preparation = await page(preparePath, student);
+  check("Student can prepare without receiving sequences or answer keys",
+    preparation.status === 200 && preparation.text.includes("Start practice") &&
+    !preparation.text.includes('"terms"') && !preparation.text.includes('"correctAnswer"'));
+  const foreignPreparation = await page(preparePath, foreign);
+  check("Foreign student cannot prepare another student's attempt", !foreignPreparation.text.includes("Start practice"));
+  check("Loading preparation does not consume an attempt", !(await db.query(
+    'SELECT 1 FROM flash_anzan_attempt WHERE "recipientId"=$1', [recipient],
+  )).rowCount);
   for (let attemptNumber = 1; attemptNumber <= 2; attemptNumber++) {
     const start = await action("student", student, "startFlashAction", [
       recipient,
     ]);
     check(`Start attempt ${attemptNumber}`, start.ok);
     const id = start.value.id;
+    const initial = start.value.initial;
+    check("Fresh Start returns the first sequence and no answer keys", initial?.id === id &&
+      initial.question?.position === 0 && JSON.stringify(initial.question.terms) === JSON.stringify(config.questions[0].terms) &&
+      JSON.stringify(initial).match(/"terms":/g)?.length === 1 && !JSON.stringify(initial).includes('"correctAnswer"'));
     const state = await action("student", student, "flashStateAction", [id]);
     check(
       "No correct answer keys while active",

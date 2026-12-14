@@ -904,10 +904,20 @@ describe.skipIf(!url)(
         [8, 7],
       );
     });
-    it("does not grant a fresh replay permit for a running attempt", async () => {
+    it("delivers only the opening sequence on fresh Start and never grants a replay permit", async () => {
       const first = await api.startFlashAttempt(student, recipientId),
         second = await api.startFlashAttempt(student, recipientId);
-      expect(first.fresh).toBe(true);
+      if (!first.fresh) throw new Error("Expected a fresh attempt");
+      const persisted = await db().flashAnzanAttempt.findUniqueOrThrow({ where: { id: first.id } });
+      expect(first.initial).toMatchObject({
+        id: first.id,
+        startedAt: persisted.startedAt.getTime(),
+        question: { position: 0, terms: config.questions[0].terms, locked: false, playbackToken: expect.any(String) },
+        answers: config.questions.map((_, position) => ({ position, studentAnswer: null })),
+      });
+      expect(JSON.stringify(first.initial).match(/"terms":/g)).toHaveLength(1);
+      expect(JSON.stringify(first.initial)).not.toContain("correctAnswer");
+      expect(persisted.expiresAt.getTime() - persisted.startedAt.getTime()).toBe(first.initial.windows.at(-1)?.end);
       expect(second).toEqual({ id: first.id, fresh: false });
     });
     it.each([["END", 0], ["EACH", 500]] as const)("enforces the graded release boundary in both paths for %s with configured gap %i", async (answerMode, questionGapMs) => {

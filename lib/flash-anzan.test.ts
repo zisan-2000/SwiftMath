@@ -5,6 +5,7 @@ import {
   parseFlashSequence,
   validateFlashSet,
   flashFrame,
+  flashNumberGapMs,
   flashSequenceReleaseAt,
   flashWindows,
   meetsFlashProgression,
@@ -43,6 +44,24 @@ const rule = {
   requiresApproval: false,
 };
 describe("Flash Anzan arithmetic, timing and independent eligibility", () => {
+  it.each([[200, 70], [500, 75], [1000, 110], [10000, 110]])(
+    "keeps %i ms slots intact while blanking for %i ms",
+    (interval, gap) => {
+      const repeated = { ...set, numberIntervalMs: interval, questions: [{ terms: [5, 1, 1, -4] }] };
+      const windows = flashWindows(repeated);
+      const start = windows[0].start;
+      expect(flashNumberGapMs(interval)).toBe(gap);
+      expect(flashFrame(repeated, start + interval - gap - 1)).toMatchObject({ numberIndex: 0, blank: false });
+      expect(flashFrame(repeated, start + interval - gap)).toMatchObject({ numberIndex: 0, blank: true });
+      expect(flashFrame(repeated, start + interval)).toMatchObject({ numberIndex: 1, blank: false });
+      expect(flashFrame(repeated, start + interval * 2 - 1)).toMatchObject({ numberIndex: 1, blank: true });
+      expect(flashFrame(repeated, start + interval * 2)).toMatchObject({ numberIndex: 2, blank: false });
+      expect(flashFrame(repeated, start + interval * 4 - 1)).toMatchObject({ numberIndex: 3, blank: false });
+      expect(flashFrame(repeated, start + interval * 4).phase).toBe("ANSWER_PHASE");
+      expect(missedFlashNumber(windows, start - 1, start + interval - gap)).toBe(true);
+      expect(missedFlashNumber(windows, start, start + interval - gap)).toBe(false);
+    },
+  );
   it("detects a missed number without confusing normal phase boundaries", () => {
     const windows = flashWindows(set);
     expect(missedFlashNumber(windows, 0, 3000)).toBe(false);

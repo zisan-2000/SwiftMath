@@ -3,7 +3,7 @@ import { act, createElement, StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { beforeEach, afterEach, describe, it, expect, vi } from "vitest";
 import { FlashPresentation } from "./flash-presentation";
-import { FlashStudentPlayer, StartFlashButton } from "./flash-student-player";
+import { FlashStudentPlayer, PreparedFlashPlayer } from "./flash-student-player";
 import { FLASH_MIN_DELIVERY_GAP_MS, flashWindows, type FlashSetInput } from "@/lib/flash-anzan";
 import type { FlashStudentView } from "@/server/flash-anzan";
 
@@ -11,7 +11,7 @@ const actions = vi.hoisted(() => ({
   state: vi.fn(),
   sequence: vi.fn(),
   start: vi.fn(),
-  push: vi.fn(),
+  replace: vi.fn(),
 }));
 vi.mock("@/app/flash-anzan/actions", () => ({
   flashSequenceAction: actions.sequence,
@@ -19,7 +19,7 @@ vi.mock("@/app/flash-anzan/actions", () => ({
   startFlashAction: actions.start,
 }));
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: actions.push }),
+  useRouter: () => ({ replace: actions.replace }),
 }));
 const config: FlashSetInput = {
   name: "Daily Flash Practice",
@@ -43,7 +43,7 @@ describe("Flash playback and student interruption UI", () => {
     frames = new Map();
     nextId = 0;
     beeps = 0;
-    sessionStorage.clear();
+    window.history.replaceState(null, "", "/");
     vi.clearAllMocks();
     vi.spyOn(performance, "now").mockImplementation(() => now);
     vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
@@ -218,6 +218,10 @@ describe("Flash playback and student interruption UI", () => {
     const first = container.querySelector(".flash-number");
     expect(first?.textContent).toBe("+4");
     expect(container.textContent).toContain("Number 1 / 3");
+    await tick(4489);
+    expect(container.querySelector(".flash-number")?.textContent).toBe("+4");
+    await tick(4490);
+    expect(container.querySelector("[data-number-gap]")?.textContent?.trim()).toBe("");
     await tick(4600);
     expect(container.querySelector(".flash-number")?.textContent).toBe("+4");
     expect(container.querySelector(".flash-number")).not.toBe(first);
@@ -259,13 +263,12 @@ describe("Flash playback and student interruption UI", () => {
     expect(container.querySelector('[aria-label="Final answers"]')).toBeNull();
   });
   it("fresh start survives React Strict Mode effect replay", async () => {
-    sessionStorage.setItem("flash-start:attempt", "1");
     await act(async () =>
       root.render(
         createElement(
           StrictMode,
           null,
-          createElement(FlashStudentPlayer, { initial: initial() }),
+          createElement(FlashStudentPlayer, { initial: initial(), startClock: { clock: 0, elapsed: 0 } }),
         ),
       ),
     );
@@ -301,9 +304,8 @@ describe("Flash playback and student interruption UI", () => {
   it("reuses student phase colors without revealing a correct answer before the server returns it", async () => {
     const each = { ...initial(), answerMode: "EACH" as const };
     actions.state.mockResolvedValue({ ok: true, value: each });
-    sessionStorage.setItem("flash-start:attempt", "1");
     await act(async () =>
-      root.render(createElement(FlashStudentPlayer, { initial: each })),
+      root.render(createElement(FlashStudentPlayer, { initial: each, startClock: { clock: 0, elapsed: 0 } })),
     );
     expect(container.querySelector(".flash-revealed-answer")).toBeNull();
     for (const time of [3000, 4600, 6200, 7800]) await tick(time);
@@ -389,9 +391,8 @@ describe("Flash playback and student interruption UI", () => {
     ).toBe("ready");
   });
   it("background tab invalidates assessment", async () => {
-    sessionStorage.setItem("flash-start:attempt", "1");
     await act(async () =>
-      root.render(createElement(FlashStudentPlayer, { initial: initial() })),
+      root.render(createElement(FlashStudentPlayer, { initial: initial(), startClock: { clock: 0, elapsed: 0 } })),
     );
     vi.spyOn(document, "hidden", "get").mockReturnValue(true);
     await act(async () =>
@@ -400,9 +401,8 @@ describe("Flash playback and student interruption UI", () => {
     expect(actions.state).toHaveBeenCalledWith("attempt", "interrupt");
   });
   it("a stalled renderer cannot skip several numbers and still qualify", async () => {
-    sessionStorage.setItem("flash-start:attempt", "1");
     await act(async () =>
-      root.render(createElement(FlashStudentPlayer, { initial: initial() })),
+      root.render(createElement(FlashStudentPlayer, { initial: initial(), startClock: { clock: 0, elapsed: 0 } })),
     );
     await tick(8000);
     expect(actions.state).toHaveBeenCalledWith("attempt", "interrupt");
@@ -421,8 +421,7 @@ describe("Flash playback and student interruption UI", () => {
       value: { ...starting, serverNow: now, ...(command === "interrupt" ? { status: "INTERRUPTED" } : {}) },
     }));
     if (available) actions.sequence.mockResolvedValue({ status: "ready", sequence: { position: 1, terms: [-2, -3] } });
-    sessionStorage.setItem("flash-start:attempt", "1");
-    await act(async () => root.render(createElement(FlashStudentPlayer, { initial: starting })));
+    await act(async () => root.render(createElement(FlashStudentPlayer, { initial: starting, startClock: { clock: 0, elapsed: 0 } })));
 
     for (const time of [3000, 3500, 4000, 5000, 5999]) await tick(time);
     expect(actions.sequence).not.toHaveBeenCalled();
@@ -440,30 +439,55 @@ describe("Flash playback and student interruption UI", () => {
       expect(container.querySelector("input")).toBeNull();
     }
   });
-  it("Start double-click sends one request and stores a one-use playback permit", async () => {
+  it("preparation and duplicate clicks preserve one Start and render the first round without route or initial sync", async () => {
     let resolve!: (value: unknown) => void;
-    actions.start.mockReturnValue(
-      new Promise((r) => {
-        resolve = r;
-      }),
-    );
-    await act(async () =>
-      root.render(
-        createElement(StartFlashButton, {
-          recipientId: "recipient",
-          disabled: false,
-        }),
-      ),
-    );
+    actions.start.mockReturnValue(new Promise((r) => { resolve = r; }));
+    await act(async () => root.render(createElement(PreparedFlashPlayer, {
+      recipientId: "recipient", name: config.name, unavailable: false,
+    })));
+    expect(container.textContent).toContain("Switching away, refreshing or leaving");
+    expect(actions.start).not.toHaveBeenCalled();
     await act(async () => {
       container.querySelector("button")!.click();
       container.querySelector("button")!.click();
     });
-    expect(actions.start).toHaveBeenCalledTimes(1);
-    await act(async () =>
-      resolve({ ok: true, value: { id: "attempt", fresh: true } }),
-    );
-    expect(sessionStorage.getItem("flash-start:attempt")).toBe("1");
-    expect(actions.push).toHaveBeenCalledWith("/student/flash-anzan/attempt");
+    expect(actions.start).toHaveBeenCalledExactlyOnceWith("recipient");
+    await act(async () => resolve({ ok: true, value: { id: "attempt", fresh: true, initial: initial() } }));
+    expect(actions.replace).not.toHaveBeenCalled();
+    expect(actions.state).not.toHaveBeenCalled();
+    await tick(3000);
+    expect(container.querySelector(".flash-number")?.textContent).toBe("+4");
+    expect(actions.state).not.toHaveBeenCalled();
+  });
+  it("does not render a late first slot or grant playback after a genuine startup interruption", async () => {
+    await act(async () => root.render(createElement(FlashStudentPlayer, {
+      initial: initial(), startClock: { clock: 0, elapsed: 4600 },
+    })));
+    expect(actions.state).toHaveBeenCalledExactlyOnceWith("attempt", "interrupt");
+    expect(container.textContent).toContain("Attempt interrupted");
+    expect(container.querySelector("input")).toBeNull();
+  });
+  it("uses a native reload guard and allows cancellation before a confirmed exit", async () => {
+    await act(async () => root.render(createElement(FlashStudentPlayer, {
+      initial: initial(), startClock: { clock: 0, elapsed: 0 },
+    })));
+    const unload = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(unload);
+    expect(unload.defaultPrevented).toBe(true);
+    await click("Exit exercise");
+    let modal = document.querySelector('[role="dialog"]')!;
+    expect(modal.textContent).toContain("The timer keeps running");
+    await act(async () => [...modal.querySelectorAll("button")].find((b) => b.textContent === "Keep playing")!.click());
+    expect(actions.state).not.toHaveBeenCalled();
+    await tick(3000);
+    expect(container.querySelector(".flash-number")?.textContent).toBe("+4");
+    await click("Exit exercise");
+    modal = document.querySelector('[role="dialog"]')!;
+    await act(async () => [...modal.querySelectorAll("button")].find((b) => b.textContent === "Exit and interrupt")!.click());
+    expect(actions.state).toHaveBeenCalledExactlyOnceWith("attempt", "interrupt");
+    expect(actions.replace).toHaveBeenCalledWith("/student/flash-anzan");
+    const settledUnload = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(settledUnload);
+    expect(settledUnload.defaultPrevented).toBe(false);
   });
 });

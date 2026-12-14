@@ -172,6 +172,12 @@ export function flashWindows(set: FlashSetInput, minimumDeliveryGapMs = 0) {
 }
 
 type FlashWindow = ReturnType<typeof flashWindows>[number];
+
+/** Blank the end of a slot that is followed by another number. */
+export function flashNumberGapMs(interval: number) {
+  // Leave room for frame rounding at both ends of the 60–120 ms display target.
+  return Math.max(70, Math.min(110, Math.round(interval * 0.15)));
+}
 export type FlashSequence = { position: number; terms: number[]; playbackToken?: string };
 export type FlashPlaybackReceipt = { position: number; token: string };
 export type FlashSequenceResponse =
@@ -213,13 +219,18 @@ export function flashWindowFrame(
       numberIndex: -1,
       remaining: 0,
     };
-  if (elapsed < w.answerStart)
+  if (elapsed < w.answerStart) {
+    const offset = elapsed - w.start;
+    const numberIndex = Math.floor(offset / w.numberIntervalMs);
+    const hasNextNumber = w.start + (numberIndex + 1) * w.numberIntervalMs < w.answerStart;
     return {
       phase: "SHOW_NUMBER" as FlashPhase,
       position: w.position,
-      numberIndex: Math.floor((elapsed - w.start) / w.numberIntervalMs),
+      numberIndex,
+      blank: hasNextNumber && offset % w.numberIntervalMs >= w.numberIntervalMs - flashNumberGapMs(w.numberIntervalMs),
       remaining: w.answerStart - elapsed,
     };
+  }
   if (elapsed < w.answerEnd)
     return {
       phase: "ANSWER_PHASE" as FlashPhase,
@@ -276,9 +287,10 @@ export function missedFlashNumber(
       if (at > previous && at <= current) boundaries++;
     }
   }
+  const frame = flashWindowFrame(windows, current);
   return (
     boundaries > 1 ||
     (boundaries === 1 &&
-      flashWindowFrame(windows, current).phase !== "SHOW_NUMBER")
+      (frame.phase !== "SHOW_NUMBER" || frame.blank))
   );
 }

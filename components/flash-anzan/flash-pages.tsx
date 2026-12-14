@@ -31,7 +31,7 @@ import {
   FlashLevelForm,
   FlashPromotionButton,
 } from "./flash-workspace-controls";
-import { FlashStudentPlayer } from "./flash-student-player";
+import { FlashStudentPlayer, PreparedFlashPlayer } from "./flash-student-player";
 import { formatDhakaDateTime } from "@/lib/homework-schedule";
 
 async function context(
@@ -339,12 +339,11 @@ export async function FlashStudentPage() {
   );
 }
 
-export async function FlashAttemptPage({ id }: { id: string }) {
-  const { user, institute } = await context(Role.STUDENT, PERMISSIONS.FLASH_SUBMIT);
-  const initial = await studentFlashState(user, id).catch((error) => {
-    if (error instanceof FlashError) notFound();
-    throw error;
-  });
+function FlashFocusFrame({ institute, children, showCenterLink = false }: {
+  institute: Awaited<ReturnType<typeof loadInstituteBranding>>;
+  children: ReactNode;
+  showCenterLink?: boolean;
+}) {
   return (
     <div className="atelier-theme flash-attempt-shell">
       <a className="flash-skip-link" href="#flash-attempt-main">Skip to attempt</a>
@@ -356,11 +355,37 @@ export async function FlashAttemptPage({ id }: { id: string }) {
           ) : <PlatformLogo variant="mark" alt="" sizes="32px" />}
           <span>{institute?.name ?? "Institute"}</span>
         </div>
-        <Link href="/student/flash-anzan">Flash Anzan Center</Link>
+        {showCenterLink && <Link href="/student/flash-anzan">Flash Anzan Center</Link>}
       </header>
       <main id="flash-attempt-main" tabIndex={-1}>
-        <FlashStudentPlayer key={id} initial={initial} />
+        {children}
       </main>
     </div>
+  );
+}
+
+export async function FlashPreparePage({ recipientId }: { recipientId: string }) {
+  const { user, institute } = await context(Role.STUDENT, PERMISSIONS.FLASH_SUBMIT);
+  const workspace = await studentFlashWorkspace(user);
+  const exercise = workspace.recipients.find(({ id }) => id === recipientId);
+  if (!exercise) notFound();
+  return (
+    <FlashFocusFrame institute={institute}>
+      <PreparedFlashPlayer recipientId={recipientId} name={exercise.assignment.name}
+        unavailable={exercise.status !== "ready"} lastAttemptId={exercise.attempts[0]?.id} />
+    </FlashFocusFrame>
+  );
+}
+
+export async function FlashAttemptPage({ id }: { id: string }) {
+  const { user, institute } = await context(Role.STUDENT, PERMISSIONS.FLASH_SUBMIT);
+  const initial = await studentFlashState(user, id).catch((error) => {
+    if (error instanceof FlashError) notFound();
+    throw error;
+  });
+  return (
+    <FlashFocusFrame institute={institute} showCenterLink={initial.status !== "IN_PROGRESS"}>
+      <FlashStudentPlayer key={id} initial={initial} />
+    </FlashFocusFrame>
   );
 }

@@ -1,10 +1,10 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import {
   calculateFlashAnswer,
-  flashFrame,
+  flashWindowFrame,
   flashWindows,
   missedFlashNumber,
   type FlashSetInput,
@@ -31,17 +31,21 @@ export function FlashPresentation({
   const audio = useRef<ReturnType<typeof createFlashAudio> | null>(null);
   const beeped = useRef(new Set<number>()),
     container = useRef<HTMLDivElement>(null);
-  const frame = flashFrame(set, elapsed),
+  const windows = useMemo(() => flashWindows(set), [set]);
+  const frame = flashWindowFrame(windows, elapsed),
     question = set.questions[frame.position];
   useEffect(() => {
     if (!running || paused) return;
     let raf = 0,
       lastPaint = 0;
+    let lastElapsed = clock.current.accumulated;
+    let lastFrame = flashWindowFrame(windows, lastElapsed);
     const tick = (now: number) => {
-      if (now - lastPaint >= 25) {
-        const nextElapsed =
-          clock.current.accumulated + now - clock.current.anchor;
-        if (missedFlashNumber(flashWindows(set), lastElapsed, nextElapsed)) {
+      const nextElapsed = clock.current.accumulated + now - clock.current.anchor;
+      const nextFrame = flashWindowFrame(windows, nextElapsed);
+      if (now - lastPaint >= 25 || nextFrame.phase !== lastFrame.phase || nextFrame.position !== lastFrame.position
+        || nextFrame.numberIndex !== lastFrame.numberIndex || nextFrame.blank !== lastFrame.blank) {
+        if (missedFlashNumber(windows, lastElapsed, nextElapsed)) {
           clock.current.accumulated = lastElapsed;
           setPaused(true);
           setNotice(
@@ -50,12 +54,12 @@ export function FlashPresentation({
           return;
         }
         lastElapsed = nextElapsed;
+        lastFrame = nextFrame;
         setElapsed(nextElapsed);
         lastPaint = now;
       }
       raf = requestAnimationFrame(tick);
     };
-    let lastElapsed = clock.current.accumulated;
     raf = requestAnimationFrame(tick);
     const hide = () => {
       if (document.hidden) {
@@ -69,7 +73,7 @@ export function FlashPresentation({
       cancelAnimationFrame(raf);
       document.removeEventListener("visibilitychange", hide);
     };
-  }, [running, paused, set]);
+  }, [running, paused, windows]);
   useEffect(() => {
     if (
       running &&
@@ -121,6 +125,7 @@ export function FlashPresentation({
               ? "complete"
               : "ready";
   const hasNextQuestion = frame.position + 1 < set.questions.length;
+  const blank = running && !paused && frame.phase === "SHOW_NUMBER" && frame.blank;
   const label = !running
     ? "Ready to begin"
     : paused
@@ -216,6 +221,8 @@ export function FlashPresentation({
         <div
           key={`${frame.position}:${frame.phase}:${frame.numberIndex}`}
           className={`flash-number ${running && !paused && (frame.phase === "SHOW_NUMBER" || frame.phase === "COUNTDOWN") ? "" : "flash-stage-message"}`}
+          aria-hidden={blank || undefined}
+          data-number-gap={blank || undefined}
         >
           {!running
             ? "Ready?"
@@ -224,7 +231,7 @@ export function FlashPresentation({
               : frame.phase === "COUNTDOWN"
                 ? Math.ceil(frame.remaining / 1000)
                 : frame.phase === "SHOW_NUMBER"
-                  ? `${question.terms[frame.numberIndex] >= 0 ? "+" : ""}${question.terms[frame.numberIndex]}`
+                  ? blank ? "\u00a0" : `${question.terms[frame.numberIndex] >= 0 ? "+" : ""}${question.terms[frame.numberIndex]}`
                   : frame.phase === "ANSWER_PHASE"
                     ? "Write your answer"
                     : frame.phase === "QUESTION_GAP"

@@ -475,7 +475,10 @@ async function initializeProgress(tx: Tx, student: Actor) {
   });
 }
 export async function startFlashAttempt(actor: Actor, recipientId: string) {
+  const receivedAt = Date.now();
   const user = await flashActor(actor, PERMISSIONS.FLASH_START);
+  if (!(await can(user, PERMISSIONS.FLASH_SUBMIT)))
+    throw new FlashError("You do not have permission for this Flash Anzan activity.");
   // A rejected new start must not roll back a previously earned result.
   await prisma.$transaction(async (tx) => {
     await lockStudent(tx, user.id);
@@ -516,7 +519,7 @@ export async function startFlashAttempt(actor: Actor, recipientId: string) {
         "This assignment is unavailable, canceled or past its due time.",
       );
     const active = recipient.attempts.find((a) => a.status === "IN_PROGRESS");
-    if (active) return { id: active.id, fresh: false }; // Idempotent double Start; no replay permit.
+    if (active) return { id: active.id, fresh: false as const }; // Idempotent double Start; no replay permit.
     const otherAttempt = await tx.flashAnzanAttempt.count({
         where: { recipient: { studentId: user.id }, status: "IN_PROGRESS" },
       });
@@ -528,10 +531,12 @@ export async function startFlashAttempt(actor: Actor, recipientId: string) {
     const progress = await initializeProgress(tx, user);
     const config = snapshot(a.snapshot);
     const minimumDeliveryGapMs = FLASH_MIN_DELIVERY_GAP_MS;
-    const endMs = flashWindows(config, minimumDeliveryGapMs).at(-1)!.end;
+    const windows = flashWindows(config, minimumDeliveryGapMs);
+    const endMs = windows.at(-1)!.end;
+    const startedAt = new Date();
     const eligibility = flashExerciseRestriction({
       levelId: a.levelId, levelActive: a.level.isActive, effectiveLevelId: progress.levelId,
-      dueAt: a.dueAt, now: now.getTime(), durationMs: endMs,
+      dueAt: a.dueAt, now: startedAt.getTime(), durationMs: endMs,
     });
     if (eligibility === "inactive-level" || eligibility === "different-level")
       throw new FlashError(
@@ -548,8 +553,8 @@ export async function startFlashAttempt(actor: Actor, recipientId: string) {
         attemptNumber: recipient.attempts.length + 1,
         levelIdSnapshot: a.levelId,
         ruleSnapshot: { ...validateFlashRule(a.level), minimumDeliveryGapMs },
-        startedAt: now,
-        expiresAt: new Date(now.getTime() + endMs),
+        startedAt,
+        expiresAt: new Date(startedAt.getTime() + endMs),
         answers: {
           create: config.questions.map((q, position) => ({
             position,
@@ -559,7 +564,28 @@ export async function startFlashAttempt(actor: Actor, recipientId: string) {
       },
     });
     await event(tx, user, "ATTEMPT_STARTED", attempt.id);
-    return { id: attempt.id, fresh: true };
+    const initial: FlashStudentView = {
+      id: attempt.id,
+      name: config.name,
+      status: attempt.status,
+      serverNow: Date.now(),
+      serverReceivedAt: receivedAt,
+      startedAt: startedAt.getTime(),
+      windows,
+      answerMode: config.answerMode,
+      soundEnabled: config.soundEnabled,
+      question: {
+        position: 0,
+        terms: config.questions[0].terms,
+        locked: false,
+        playbackToken: playbackToken(user, attempt.id, 0),
+      },
+      answers: windows.map(({ position }) => ({ position, studentAnswer: null })),
+      accuracy: 0,
+      correctCount: 0,
+      qualified: false,
+    };
+    return { id: attempt.id, fresh: true as const, initial };
   });
 }
 async function finishAttempt(

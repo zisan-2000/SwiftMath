@@ -2,7 +2,6 @@ import Link from "next/link";
 import { ArrowRight, AudioLines, History } from "lucide-react";
 import { formatDhakaDateTime } from "@/lib/homework-schedule";
 import type { studentFlashWorkspace } from "@/server/flash-anzan";
-import { StartFlashButton } from "./flash-student-player";
 import "./flash-student.css";
 
 const centerPath = "/student/flash-anzan";
@@ -60,8 +59,8 @@ function ExerciseCard({ exercise, featured = false }: { exercise: Exercise; feat
                 {assignment.deliveryGap && ` · ${range(assignment.deliveryGap, 1000)}s between questions`}
               </p>
               <p>{assignment.answerMode === "EACH" ? "Correct answers appear after each answer is locked." : "Correct answers appear with your saved result."}</p>
-              <p>Start begins the timed attempt. Keep this screen open throughout playback.</p>
-              <StartFlashButton recipientId={exercise.id} />
+              <p>Stay on this tab and in this window. Switching away, refreshing or leaving after you start can interrupt the attempt and use one of your allowed attempts.</p>
+              <Link className="flash-action" href={`${centerPath}/prepare/${exercise.id}`}>Open practice</Link>
             </div>
           </details>
         ) : (

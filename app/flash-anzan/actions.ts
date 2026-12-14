@@ -17,11 +17,12 @@ import {
 
 async function perform<T>(
   work: (user: Awaited<ReturnType<typeof requireUser>>) => Promise<T>,
+  revalidate = true,
 ) {
   const user = await requireUser();
   try {
     const value = await work(user);
-    revalidatePath(`/${user.role.toLowerCase()}/flash-anzan`, "layout");
+    if (revalidate) revalidatePath(`/${user.role.toLowerCase()}/flash-anzan`, "layout");
     return { ok: true as const, value };
   } catch (error) {
     if (error instanceof FlashError)
@@ -63,7 +64,7 @@ export async function promotionAction(id: string) {
   return perform((user) => approveFlashPromotion(user, id));
 }
 export async function startFlashAction(recipientId: string) {
-  return perform((user) => startFlashAttempt(user, recipientId));
+  return perform((user) => startFlashAttempt(user, recipientId), false);
 }
 
 export async function flashSequenceAction(id: string, position: number): Promise<FlashSequenceResponse> {
