@@ -1,15 +1,16 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import {
   calculateFlashAnswer,
+  flashReadyCue,
   flashWindowFrame,
   flashWindows,
   missedFlashNumber,
   type FlashSetInput,
 } from "@/lib/flash-anzan";
-import { createFlashAudio } from "@/components/flash-anzan/flash-audio";
+import { createFlashAudio, updateFlashReadyAlert } from "@/components/flash-anzan/flash-audio";
 import { FlashStage, type FlashStageTone } from "./flash-stage";
 
 export function FlashPresentation({
@@ -29,11 +30,14 @@ export function FlashPresentation({
     [notice, setNotice] = useState("");
   const clock = useRef({ anchor: 0, accumulated: 0 });
   const audio = useRef<ReturnType<typeof createFlashAudio> | null>(null);
-  const beeped = useRef(new Set<number>()),
+  const alerted = useRef(new Set<number>()),
     container = useRef<HTMLDivElement>(null);
   const windows = useMemo(() => flashWindows(set), [set]);
   const frame = flashWindowFrame(windows, elapsed),
     question = set.questions[frame.position];
+  const updateAlert = useEffectEvent((cue: ReturnType<typeof flashReadyCue>, now: number) => {
+    updateFlashReadyAlert(audio.current, alerted.current, sound, cue, now);
+  });
   useEffect(() => {
     if (!running || paused) return;
     let raf = 0,
@@ -46,6 +50,7 @@ export function FlashPresentation({
       if (now - lastPaint >= 25 || nextFrame.phase !== lastFrame.phase || nextFrame.position !== lastFrame.position
         || nextFrame.numberIndex !== lastFrame.numberIndex || nextFrame.blank !== lastFrame.blank) {
         if (missedFlashNumber(windows, lastElapsed, nextElapsed)) {
+          audio.current?.stopAlert();
           clock.current.accumulated = lastElapsed;
           setPaused(true);
           setNotice(
@@ -53,6 +58,7 @@ export function FlashPresentation({
           );
           return;
         }
+        updateAlert(flashReadyCue(windows, nextFrame.phase, nextFrame.position, nextElapsed), now);
         lastElapsed = nextElapsed;
         lastFrame = nextFrame;
         setElapsed(nextElapsed);
@@ -63,6 +69,7 @@ export function FlashPresentation({
     raf = requestAnimationFrame(tick);
     const hide = () => {
       if (document.hidden) {
+        audio.current?.stopAlert();
         clock.current.accumulated = lastElapsed;
         setPaused(true);
         setNotice("Presentation paused while this tab was hidden.");
@@ -74,20 +81,10 @@ export function FlashPresentation({
       document.removeEventListener("visibilitychange", hide);
     };
   }, [running, paused, windows]);
-  useEffect(() => {
-    if (
-      running &&
-      !paused &&
-      frame.phase === "SHOW_NUMBER" &&
-      !beeped.current.has(frame.position)
-    ) {
-      beeped.current.add(frame.position);
-      if (sound) audio.current?.beep();
-    }
-  }, [frame.phase, frame.position, running, paused, sound]);
   useEffect(() => () => audio.current?.close(), []);
   async function start() {
     audio.current ??= createFlashAudio();
+    audio.current.stopAlert();
     const activated = await audio.current.activate();
     setNotice(
       sound && !activated
@@ -95,7 +92,7 @@ export function FlashPresentation({
         : "",
     );
     clock.current = { anchor: performance.now(), accumulated: 0 };
-    beeped.current.clear();
+    alerted.current.clear();
     setElapsed(0);
     setShowAnswers(false);
     setPaused(false);
@@ -106,6 +103,7 @@ export function FlashPresentation({
       clock.current.anchor = performance.now();
       setPaused(false);
     } else {
+      audio.current?.stopAlert();
       clock.current.accumulated = elapsed;
       setPaused(true);
     }
@@ -125,6 +123,7 @@ export function FlashPresentation({
               ? "complete"
               : "ready";
   const hasNextQuestion = frame.position + 1 < set.questions.length;
+  const cue = running && !paused ? flashReadyCue(windows, frame.phase, frame.position, elapsed) : null;
   const blank = running && !paused && frame.phase === "SHOW_NUMBER" && frame.blank;
   const label = !running
     ? "Ready to begin"
@@ -170,7 +169,17 @@ export function FlashPresentation({
         <div className="flex gap-2">
           <Button
             variant="outline"
-            onClick={() => setSound(!sound)}
+            onClick={async () => {
+              if (sound) {
+                audio.current?.stopAlert();
+                setSound(false);
+                return;
+              }
+              audio.current ??= createFlashAudio();
+              const activated = await audio.current.activate();
+              setSound(activated);
+              setNotice(activated ? "" : "Sound is unavailable in this browser.");
+            }}
             aria-pressed={sound}
           >
             {sound ? "Sound on" : "Sound off"}
@@ -196,14 +205,7 @@ export function FlashPresentation({
         hint={hint}
         paused={paused}
         ariaLabel="Flash presentation"
-        nextQuestion={
-          running &&
-          !paused &&
-          frame.phase === "QUESTION_GAP" &&
-          hasNextQuestion
-            ? frame.position + 2
-            : undefined
-        }
+        readyQuestion={cue?.question}
         progress={
           <>
             Question {frame.position + 1} / {set.questions.length}

@@ -53,13 +53,22 @@ export function FlashPhaseBadge({
   );
 }
 
+export function FlashReadyIndicator({ question }: { question: number }) {
+  return (
+    <p className="flash-next-cue flash-phase-surface" data-flash-phase="next" role="status">
+      <span>Question {question}</span>{" "}
+      <strong>READY</strong>
+    </p>
+  );
+}
+
 export function FlashStage({
   tone,
   label,
   progress,
   hint,
   timer,
-  nextQuestion,
+  readyQuestion,
   paused,
   children,
   ariaLabel,
@@ -69,7 +78,7 @@ export function FlashStage({
   progress: ReactNode;
   hint: string;
   timer?: ReactNode;
-  nextQuestion?: number;
+  readyQuestion?: number;
   paused?: boolean;
   children: ReactNode;
   ariaLabel: string;
@@ -85,6 +94,7 @@ export function FlashStage({
           {label}
         </FlashPhaseBadge>
         <p className="flash-stage-progress">{progress}</p>
+        {readyQuestion != null && <FlashReadyIndicator question={readyQuestion} />}
       </div>
       <div className="flash-stage-content" key={tone}>
         {children}
@@ -92,16 +102,6 @@ export function FlashStage({
       <div className="flash-stage-footer">
         <p className="flash-stage-hint">{hint}</p>
         {timer && <p className="flash-stage-time">{timer}</p>}
-        {nextQuestion != null && (
-          <div
-            className="flash-next-cue flash-phase-surface"
-            data-flash-phase="next"
-          >
-            <span>Up next</span>
-            <strong>Question {nextQuestion}</strong>
-            <ArrowRight aria-hidden="true" />
-          </div>
-        )}
       </div>
     </section>
   );

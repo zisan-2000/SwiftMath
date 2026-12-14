@@ -285,10 +285,6 @@
 .flash-next-cue > span {
   color: var(--flash-muted);
 }
-.flash-next-cue > svg {
-  width: 1rem;
-  height: 1rem;
-}
 .flash-answer-list > li {
   padding: 0.5rem 0.25rem;
   font-variant-numeric: tabular-nums;

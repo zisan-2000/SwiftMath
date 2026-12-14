@@ -1,19 +1,21 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Maximize, Minimize, Volume2, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { flashSequenceAction, flashStateAction, startFlashAction } from "@/app/flash-anzan/actions";
-import { flashSequenceReleaseAt, flashWindowFrame, missedFlashNumber, type FlashSequence } from "@/lib/flash-anzan";
+import { flashReadyCue, flashSequenceReleaseAt, flashWindowFrame, missedFlashNumber, type FlashSequence } from "@/lib/flash-anzan";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { FlashStudentView } from "@/server/flash-anzan";
 import {
   createFlashAudio,
   studentFlashAudio,
+  updateFlashReadyAlert,
 } from "@/components/flash-anzan/flash-audio";
 import {
   FlashPhaseBadge,
+  FlashReadyIndicator,
   type FlashStageTone,
 } from "./flash-stage";
 import { FlashResultStudio } from "./flash-result-studio";
@@ -201,7 +203,7 @@ export function FlashStudentPlayer({ initial, startClock, leftDuringStart, saveR
   const [playbackRetryAt, setPlaybackRetryAt] = useState<number | null>(null);
   const anchor = useRef({ clock: 0, elapsed: 0 }),
     audio = useRef<ReturnType<typeof createFlashAudio> | null>(null),
-    beeped = useRef(new Set<number>()),
+    alerted = useRef(new Set<number>()),
     requestBusy = useRef(false),
     checkedPhase = useRef("");
   const initialized = useRef(false),
@@ -218,6 +220,9 @@ export function FlashStudentPlayer({ initial, startClock, leftDuringStart, saveR
   const [fullscreenHost, setFullscreenHost] = useState<HTMLElement | null>(null);
   const frame = flashWindowFrame(view.windows, elapsed),
     terminal = view.status !== "IN_PROGRESS";
+  const updateAlert = useEffectEvent((cue: ReturnType<typeof flashReadyCue>, now: number) => {
+    updateFlashReadyAlert(audio.current, alerted.current, sound, cue, now);
+  });
   useEffect(() => {
     const trackFullscreen = () => {
       const host = document.fullscreenElement === presentation.current ? presentation.current : null;
@@ -290,6 +295,7 @@ export function FlashStudentPlayer({ initial, startClock, leftDuringStart, saveR
   const stop = useCallback((message: string) => {
     if (interrupted.current) return;
     interrupted.current = true;
+    audio.current?.stopAlert();
     sequenceRequest.current = null;
     setReady(false);
     setInterruption(message);
@@ -383,6 +389,7 @@ export function FlashStudentPlayer({ initial, startClock, leftDuringStart, saveR
           stop("The next sequence did not arrive before playback.");
           return;
         }
+        updateAlert(flashReadyCue(initial.windows, displayed.phase, displayed.position, currentElapsed), now);
         const next = initial.windows[displayed.position + 1];
         const request = sequenceRequest.current;
         if (next && currentElapsed >= flashSequenceReleaseAt(initial.windows, next.position)
@@ -398,7 +405,10 @@ export function FlashStudentPlayer({ initial, startClock, leftDuringStart, saveR
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(raf);
+      audio.current?.stopAlert();
+    };
   }, [ready, terminal, stop, preload, initial.windows]);
   const q = view.question?.position === frame.position ? view.question : null;
   const buffered = nextSequence?.position === frame.position ? nextSequence : null;
@@ -437,14 +447,6 @@ export function FlashStudentPlayer({ initial, startClock, leftDuringStart, saveR
       )
         queueMicrotask(() => void sync());
     }
-    if (
-      frame.phase === "SHOW_NUMBER" &&
-      sequence &&
-      !beeped.current.has(frame.position)
-    ) {
-      beeped.current.add(frame.position);
-      if (sound) audio.current?.beep();
-    }
   }, [
     frame.position,
     frame.phase,
@@ -452,8 +454,6 @@ export function FlashStudentPlayer({ initial, startClock, leftDuringStart, saveR
     terminal,
     error,
     sync,
-    sound,
-    sequence,
     busy,
   ]);
   const tone: FlashStageTone = !ready
@@ -481,6 +481,7 @@ export function FlashStudentPlayer({ initial, startClock, leftDuringStart, saveR
             : "Saving result";
   const showingNumber = ready && frame.phase === "SHOW_NUMBER";
   const countingDown = ready && frame.phase === "COUNTDOWN";
+  const cue = ready && !terminal ? flashReadyCue(view.windows, frame.phase, frame.position, elapsed) : null;
   const answering = ready && frame.phase === "ANSWER_PHASE";
   const feedback = view.answerMode === "EACH" && (answering || tone === "gap")
     ? view.answers.find((answer) => answer.position === frame.position && answer.correctAnswer !== undefined)
@@ -504,6 +505,7 @@ export function FlashStudentPlayer({ initial, startClock, leftDuringStart, saveR
                 onClick={async () => {
                   audio.current ??= createFlashAudio();
                   if (sound) {
+                    audio.current.stopAlert();
                     setSound(false);
                     setSoundMessage("");
                     return;
@@ -560,6 +562,7 @@ export function FlashStudentPlayer({ initial, startClock, leftDuringStart, saveR
             <header>
               <FlashPhaseBadge tone={tone}>{phaseLabel}</FlashPhaseBadge>
               <p className="flash-round">Question {frame.position + 1} / {view.windows.length}</p>
+              {cue && <FlashReadyIndicator question={cue.question} />}
             </header>
             {answering ? (
               <div className="flash-writing">

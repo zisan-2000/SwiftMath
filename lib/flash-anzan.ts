@@ -245,6 +245,19 @@ export function flashWindowFrame(
     remaining: w.end - elapsed,
   };
 }
+
+export const FLASH_READY_LEAD_MS = 800;
+
+/** Presentation cue only. A short gap can share the end of the previous answer window. */
+export function flashReadyCue(windows: FlashWindow[], phase: FlashPhase, position: number, elapsed: number) {
+  if (phase === "SHOW_NUMBER" || phase === "COMPLETED") return null;
+  const upcoming = windows[phase === "COUNTDOWN" ? 0 : position + 1];
+  if (!upcoming) return null;
+  const remainingMs = upcoming.start - elapsed;
+  if (remainingMs <= 0 || (phase !== "COUNTDOWN" && remainingMs > FLASH_READY_LEAD_MS)) return null;
+  return { question: upcoming.position + 1, remainingMs };
+}
+
 export function qualifiesFlash(
   set: FlashSetInput,
   rule: FlashRule,

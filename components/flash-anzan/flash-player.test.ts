@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { beforeEach, afterEach, describe, it, expect, vi } from "vitest";
 import { FlashPresentation } from "./flash-presentation";
 import { FlashStudentPlayer, PreparedFlashPlayer } from "./flash-student-player";
+import { studentFlashAudio } from "./flash-audio";
 import { FLASH_MIN_DELIVERY_GAP_MS, flashWindows, type FlashSetInput } from "@/lib/flash-anzan";
 import type { FlashStudentView } from "@/server/flash-anzan";
 
@@ -36,13 +37,13 @@ describe("Flash playback and student interruption UI", () => {
     now: number,
     frames: Map<number, FrameRequestCallback>,
     nextId: number,
-    beeps: number;
-  beforeEach(() => {
+    alerts: { startedAt: number; scheduledEnd?: number; canceledAt?: number; pitches: number[] }[];
+  beforeEach(async () => {
     Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
     now = 0;
     frames = new Map();
     nextId = 0;
-    beeps = 0;
+    alerts = [];
     window.history.replaceState(null, "", "/");
     vi.clearAllMocks();
     vi.spyOn(performance, "now").mockImplementation(() => now);
@@ -56,27 +57,37 @@ describe("Flash playback and student interruption UI", () => {
       "AudioContext",
       class {
         state = "running";
-        currentTime = 0;
+        get currentTime() { return now / 1000; }
         destination = {};
         resume = async () => {};
         close = async () => {};
-        createOscillator = () => ({
-          frequency: { value: 0 },
-          connect() {},
-          disconnect() {},
-          start() {
-            beeps++;
-          },
-          stop() {},
-          onended: null,
-        });
+        createOscillator = () => {
+          const alert: (typeof alerts)[number] = { startedAt: 0, pitches: [] };
+          return {
+            frequency: { setValueAtTime(pitch: number) { alert.pitches.push(pitch); } },
+            connect() {},
+            disconnect() {},
+            start(time: number) {
+              alert.startedAt = Math.round(time * 1000);
+              alerts.push(alert);
+            },
+            stop(time?: number) {
+              if (time !== undefined) alert.scheduledEnd = Math.round(time * 1000);
+              else if (alert.scheduledEnd !== undefined && now < alert.scheduledEnd) alert.canceledAt = now;
+            },
+            onended: null,
+          };
+        };
         createGain = () => ({
-          gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} },
+          gain: { setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} },
           connect() {},
           disconnect() {},
         });
       },
     );
+    // The real Start click primes the shared audio context before rendering the player.
+    studentFlashAudio().close();
+    await studentFlashAudio().activate();
     container = document.createElement("div");
     document.body.append(container);
     root = createRoot(container);
@@ -148,6 +159,9 @@ describe("Flash playback and student interruption UI", () => {
     expect(container.querySelector(".flash-phase-badge")?.textContent).toBe(
       "Countdown",
     );
+    expect(container.querySelector(".flash-next-cue")?.textContent).toBe("Question 1 READY");
+    await tick(2200);
+    expect(alerts).toEqual([{ startedAt: 2200, scheduledEnd: 2400, pitches: [660, 990] }]);
     for (const [time, text] of [
       [3000, "+4"],
       [4600, "-2"],
@@ -155,6 +169,7 @@ describe("Flash playback and student interruption UI", () => {
       [7800, "-1"],
       [9400, "Write your answer"],
       [19400, "Next question…"],
+      [23600, "Next question…"],
       [24400, "+5"],
     ] as const) {
       await tick(time);
@@ -163,29 +178,21 @@ describe("Flash playback and student interruption UI", () => {
         container
           .querySelector(".flash-stage")
           ?.getAttribute("data-flash-phase"),
-      ).toBe(time === 9400 ? "writing" : time === 19400 ? "gap" : "numbers");
-      if (time === 19400) {
-        expect(
-          container
-            .querySelector(".flash-next-cue")
-            ?.getAttribute("data-flash-phase"),
-        ).toBe("next");
-        expect(
-          container.querySelector(".flash-next-cue")?.textContent,
-        ).toContain("Question 2");
-      }
+      ).toBe(time === 9400 ? "writing" : time === 19400 || time === 23600 ? "gap" : "numbers");
+      expect(container.querySelector(".flash-next-cue")?.textContent).toBe(time === 23600 ? "Question 2 READY" : undefined);
     }
-    expect(beeps).toBe(2);
+    expect(alerts.map(({ startedAt, scheduledEnd }) => [startedAt, scheduledEnd])).toEqual([[2200, 2400], [23600, 23800]]);
   });
-  it("teacher pause/resume uses the monotonic clock without replaying a beep", async () => {
+  it("teacher pauses an active alert and resumes without replaying it or shifting elapsed time", async () => {
     await act(async () =>
       root.render(
         createElement(FlashPresentation, { set: config, onExit: () => {} }),
       ),
     );
     await click("Start presentation");
-    await tick(3000);
+    await tick(2200);
     await click("Pause");
+    expect(alerts[0].canceledAt).toBe(2200);
     await tick(30000);
     expect(container.querySelector(".flash-number")?.textContent).toBe(
       "Paused",
@@ -198,13 +205,15 @@ describe("Flash playback and student interruption UI", () => {
     );
     await click("Resume");
     await tick(30100);
+    expect(container.querySelector(".flash-next-cue")?.textContent).toBe("Question 1 READY");
+    await tick(30800);
     expect(container.querySelector(".flash-number")?.textContent).toBe("+4");
     expect(
       container.querySelector(".flash-stage")?.getAttribute("data-flash-phase"),
     ).toBe("numbers");
-    expect(beeps).toBe(1);
+    expect(alerts).toHaveLength(1);
   });
-  it("makes repeated equal numbers distinguishable without extra question beeps", async () => {
+  it("makes repeated equal numbers distinguishable while number playback stays silent", async () => {
     await act(async () =>
       root.render(
         createElement(FlashPresentation, {
@@ -214,6 +223,7 @@ describe("Flash playback and student interruption UI", () => {
       ),
     );
     await click("Start presentation");
+    await tick(2200);
     await tick(3000);
     const first = container.querySelector(".flash-number");
     expect(first?.textContent).toBe("+4");
@@ -226,7 +236,27 @@ describe("Flash playback and student interruption UI", () => {
     expect(container.querySelector(".flash-number")?.textContent).toBe("+4");
     expect(container.querySelector(".flash-number")).not.toBe(first);
     expect(container.textContent).toContain("Number 2 / 3");
-    expect(beeps).toBe(1);
+    expect(alerts).toHaveLength(1);
+  });
+  it("shows READY without changing a zero-gap teacher answer window or requiring sound", async () => {
+    await act(async () => root.render(createElement(FlashPresentation, {
+      set: { ...config, questionGapMs: 0, soundEnabled: false }, onExit: () => {},
+    })));
+    await click("Start presentation");
+    for (const time of [2200, 3000, 4600, 6200, 7800, 9400, 18599]) await tick(time);
+    expect(alerts).toHaveLength(0);
+    expect(container.querySelector(".flash-next-cue")).toBeNull();
+    await click("Sound off");
+    await tick(18624);
+    expect(container.querySelector(".flash-next-cue")?.textContent).toBe("Question 2 READY");
+    expect(container.querySelector(".flash-number")?.textContent).toBe("Write your answer");
+    expect(alerts[0]).toMatchObject({ startedAt: 18624, scheduledEnd: 18824 });
+    await click("Sound on");
+    expect(alerts[0].canceledAt).toBe(18624);
+    await tick(19400);
+    expect(container.querySelector(".flash-number")?.textContent).toBe("+5");
+    expect(container.querySelector(".flash-next-cue")).toBeNull();
+    expect(alerts).toHaveLength(1);
   });
   it("EACH and END presentation answer modes are distinct and no student attempt is created", async () => {
     await act(async () =>
@@ -245,6 +275,9 @@ describe("Flash playback and student interruption UI", () => {
     expect(
       container.querySelector(".flash-stage")?.getAttribute("data-flash-phase"),
     ).toBe("reveal");
+    await tick(23600);
+    expect(container.querySelector(".flash-next-cue")?.textContent).toBe("Question 2 READY");
+    expect(container.querySelector(".flash-number")?.textContent).toBe("Answer: 8");
     for (const time of [24400, 26000, 27600, 29200, 30800, 40800, 45800])
       await tick(time);
     await click("Show final answers");
@@ -283,7 +316,7 @@ describe("Flash playback and student interruption UI", () => {
     );
     await click("Start presentation");
     for (const time of [
-      3000, 4600, 6200, 7800, 9400, 19400, 24400, 26000, 27600, 29200, 30800,
+      2200, 3000, 4600, 6200, 7800, 9400, 19400, 23600, 24400, 26000, 27600, 29200, 30800,
       40800,
     ])
       await tick(time);
@@ -298,7 +331,7 @@ describe("Flash playback and student interruption UI", () => {
     expect(
       container.querySelector('[aria-label="Final answers"]')?.textContent,
     ).toContain("1. 8");
-    expect(beeps).toBe(2);
+    expect(alerts).toHaveLength(2);
     expect(actions.state).not.toHaveBeenCalled();
   });
   it("reuses student phase colors without revealing a correct answer before the server returns it", async () => {
@@ -423,12 +456,20 @@ describe("Flash playback and student interruption UI", () => {
     if (available) actions.sequence.mockResolvedValue({ status: "ready", sequence: { position: 1, terms: [-2, -3] } });
     await act(async () => root.render(createElement(FlashStudentPlayer, { initial: starting, startClock: { clock: 0, elapsed: 0 } })));
 
+    expect(container.querySelector(".flash-next-cue")?.textContent).toBe("Question 1 READY");
+    await tick(2200);
+    expect(alerts[0]).toMatchObject({ startedAt: 2200, scheduledEnd: 2400 });
     for (const time of [3000, 3500, 4000, 5000, 5999]) await tick(time);
     expect(actions.sequence).not.toHaveBeenCalled();
     await tick(6025);
     expect(actions.sequence).toHaveBeenCalledExactlyOnceWith("attempt", 1);
     expect(container.querySelector(".flash-number")?.textContent).toBe("Next question");
+    await tick(6200);
+    expect(container.querySelector(".flash-next-cue")?.textContent).toBe("Question 2 READY");
+    expect(alerts[1]).toMatchObject({ startedAt: 6200, scheduledEnd: 6400 });
     await tick(7000);
+    expect(alerts).toHaveLength(2);
+    expect(container.querySelector(".flash-next-cue")).toBeNull();
     if (available) {
       expect(container.querySelector(".flash-number")?.textContent).toBe("-2");
       expect(container.querySelector("input")).toBeNull();
@@ -438,6 +479,21 @@ describe("Flash playback and student interruption UI", () => {
       expect(container.textContent).toContain("Attempt interrupted");
       expect(container.querySelector("input")).toBeNull();
     }
+  });
+  it("student can mute immediately and enabling sound late does not start an alert during playback", async () => {
+    await act(async () => root.render(createElement(FlashStudentPlayer, {
+      initial: initial(), startClock: { clock: 0, elapsed: 0 },
+    })));
+    await click("Sound on");
+    await tick(2200);
+    expect(container.querySelector(".flash-next-cue")?.textContent).toBe("Question 1 READY");
+    expect(alerts).toHaveLength(0);
+    await tick(2800);
+    await click("Sound off");
+    await tick(2850);
+    await tick(3000);
+    expect(container.querySelector(".flash-number")?.textContent).toBe("+4");
+    expect(alerts).toHaveLength(0);
   });
   it("preparation and duplicate clicks preserve one Start and render the first round without route or initial sync", async () => {
     let resolve!: (value: unknown) => void;
