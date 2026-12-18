@@ -1,0 +1,735 @@
+{
+  "source": "Local Windows x64, production build, synthetic accounts, Chrome viewport emulation",
+  "widths": [
+    {
+      "role": "student",
+      "theme": "light",
+      "width": 390,
+      "oldHeader": 60,
+      "oldDock": 64.796875,
+      "header": 56,
+      "dock": 62,
+      "overflow": 0,
+      "minHeaderTarget": 48,
+      "minDockTarget": 55
+    },
+    {
+      "role": "student",
+      "theme": "light",
+      "width": 768,
+      "oldHeader": 60,
+      "oldDock": 64.796875,
+      "header": 56,
+      "dock": 62,
+      "overflow": 0,
+      "minHeaderTarget": 48,
+      "minDockTarget": 55
+    },
+    {
+      "role": "student",
+      "theme": "light",
+      "width": 1440,
+      "oldHeader": 60,
+      "oldDock": 0,
+      "header": 56,
+      "dock": 0,
+      "overflow": 0,
+      "minHeaderTarget": 48,
+      "minDockTarget": null
+    },
+    {
+      "role": "student",
+      "theme": "light",
+      "width": 320,
+      "oldHeader": 60,
+      "oldDock": 70.53125,
+      "header": 56,
+      "dock": 62,
+      "overflow": 0,
+      "minHeaderTarget": 48,
+      "minDockTarget": 55
+    },
+    {
+      "role": "student",
+      "theme": "light",
+      "width": 360,
+      "oldHeader": 60,
+      "oldDock": 70.53125,
+      "header": 56,
+      "dock": 62,
+      "overflow": 0,
+      "minHeaderTarget": 48,
+      "minDockTarget": 55
+    },
+    {
+      "role": "student",
+      "theme": "light",
+      "width": 375,
+      "oldHeader": 60,
+      "oldDock": 70.53125,
+      "header": 56,
+      "dock": 62,
+      "overflow": 0,
+      "minHeaderTarget": 48,
+      "minDockTarget": 55
+    },
+    {
+      "role": "student",
+      "theme": "light",
+      "width": 414,
+      "oldHeader": 60,
+      "oldDock": 64.796875,
+      "header": 56,
+      "dock": 62,
+      "overflow": 0,
+      "minHeaderTarget": 48,
+      "minDockTarget": 55
+    },
+    {
+      "role": "student",
+      "theme": "light",
+      "width": 1024,
+      "oldHeader": 60,
+      "oldDock": 0,
+      "header": 56,
+      "dock": 0,
+      "overflow": 0,
+      "minHeaderTarget": 48,
+      "minDockTarget": null
+    },
+    {
+      "role": "student",
+      "theme": "dark",
+      "width": 390,
+      "oldHeader": 60,
+      "oldDock": 64.796875,
+      "header": 56,
+      "dock": 62,
+      "overflow": 0,
+      "minHeaderTarget": 48,
+      "minDockTarget": 55
+    },
+    {
+      "role": "student",
+      "theme": "dark",
+      "width": 768,
+      "oldHeader": 60,
+      "oldDock": 64.796875,
+      "header": 56,
+      "dock": 62,
+      "overflow": 0,
+      "minHeaderTarget": 48,
+      "minDockTarget": 55
+    },
+    {
+      "role": "student",
+      "theme": "dark",
+      "width": 1440,
+      "oldHeader": 60,
+      "oldDock": 0,
+      "header": 56,
+      "dock": 0,
+      "overflow": 0,
+      "minHeaderTarget": 48,
+      "minDockTarget": null
+    },
+    {
+      "role": "student",
+      "theme": "dark",
+      "width": 320,
+      "oldHeader": 60,
+      "oldDock": 70.53125,
+      "header": 56,
+      "dock": 62,
+      "overflow": 0,
+      "minHeaderTarget": 48,
+      "minDockTarget": 55
+    },
+    {
+      "role": "student",
+      "theme": "dark",
+      "width": 360,
+      "oldHeader": 60,
+      "oldDock": 70.53125,
+      "header": 56,
+      "dock": 62,
+      "overflow": 0,
+      "minHeaderTarget": 48,
+      "minDockTarget": 55
+    },
+    {
+      "role": "student",
+      "theme": "dark",
+      "width": 375,
+      "oldHeader": 60,
+      "oldDock": 70.53125,
+      "header": 56,
+      "dock": 62,
+      "overflow": 0,
+      "minHeaderTarget": 48,
+      "minDockTarget": 55
+    },
+    {
+      "role": "student",
+      "theme": "dark",
+      "width": 414,
+      "oldHeader": 60,
+      "oldDock": 64.796875,
+      "header": 56,
+      "dock": 62,
+      "overflow": 0,
+      "minHeaderTarget": 48,
+      "minDockTarget": 55
+    },
+    {
+      "role": "student",
+      "theme": "dark",
+      "width": 1024,
+      "oldHeader": 60,
+      "oldDock": 0,
+      "header": 56,
+      "dock": 0,
+      "overflow": 0,
+      "minHeaderTarget": 48,
+      "minDockTarget": null
+    },
+    {
+      "role": "teacher",
+      "theme": "light",
+      "width": 390,
+      "oldHeader": 56,
+      "oldDock": 62,
+      "header": 56,
+      "dock": 62,
+      "overflow": 0,
+      "minHeaderTarget": 48,
+      "minDockTarget": 55
+    },
+    {
+      "role": "teacher",
+      "theme": "light",
+      "width": 768,
+      "oldHeader": 56,
+      "oldDock": 62,
+      "header": 56,
+      "dock": 62,
+      "overflow": 0,
+      "minHeaderTarget": 48,
+      "minDockTarget": 55
+    },
+    {
+      "role": "teacher",
+      "theme": "light",
+      "width": 1440,
+      "oldHeader": 56,
+      "oldDock": 0,
+      "header": 56,
+      "dock": 0,
+      "overflow": 0,
+      "minHeaderTarget": 48,
+      "minDockTarget": null
+    },
+    {
+      "role": "teacher",
+      "theme": "light",
+      "width": 320,
+      "oldHeader": 56,
+      "oldDock": 62,
+      "header": 56,
+      "dock": 62,
+      "overflow": 0,
+      "minHeaderTarget": 48,
+      "minDockTarget": 55
+    },
+    {
+      "role": "teacher",
+      "theme": "light",
+      "width": 360,
+      "oldHeader": 56,
+      "oldDock": 62,
+      "header": 56,
+      "dock": 62,
+      "overflow": 0,
+      "minHeaderTarget": 48,
+      "minDockTarget": 55
+    },
+    {
+      "role": "teacher",
+      "theme": "light",
+      "width": 375,
+      "oldHeader": 56,
+      "oldDock": 62,
+      "header": 56,
+      "dock": 62,
+      "overflow": 0,
+      "minHeaderTarget": 48,
+      "minDockTarget": 55
+    },
+    {
+      "role": "teacher",
+      "theme": "light",
+      "width": 414,
+      "oldHeader": 56,
+      "oldDock": 62,
+      "header": 56,
+      "dock": 62,
+      "overflow": 0,
+      "minHeaderTarget": 48,
+      "minDockTarget": 55
+    },
+    {
+      "role": "teacher",
+      "theme": "light",
+      "width": 1024,
+      "oldHeader": 56,
+      "oldDock": 0,
+      "header": 56,
+      "dock": 0,
+      "overflow": 0,
+      "minHeaderTarget": 48,
+      "minDockTarget": null
+    },
+    {
+      "role": "teacher",
+      "theme": "dark",
+      "width": 390,
+      "oldHeader": 56,
+      "oldDock": 62,
+      "header": 56,
+      "dock": 62,
+      "overflow": 0,
+      "minHeaderTarget": 48,
+      "minDockTarget": 55
+    },
+    {
+      "role": "teacher",
+      "theme": "dark",
+      "width": 768,
+      "oldHeader": 56,
+      "oldDock": 62,
+      "header": 56,
+      "dock": 62,
+      "overflow": 0,
+      "minHeaderTarget": 48,
+      "minDockTarget": 55
+    },
+    {
+      "role": "teacher",
+      "theme": "dark",
+      "width": 1440,
+      "oldHeader": 56,
+      "oldDock": 0,
+      "header": 56,
+      "dock": 0,
+      "overflow": 0,
+      "minHeaderTarget": 48,
+      "minDockTarget": null
+    },
+    {
+      "role": "teacher",
+      "theme": "dark",
+      "width": 320,
+      "oldHeader": 56,
+      "oldDock": 62,
+      "header": 56,
+      "dock": 62,
+      "overflow": 0,
+      "minHeaderTarget": 48,
+      "minDockTarget": 55
+    },
+    {
+      "role": "teacher",
+      "theme": "dark",
+      "width": 360,
+      "oldHeader": 56,
+      "oldDock": 62,
+      "header": 56,
+      "dock": 62,
+      "overflow": 0,
+      "minHeaderTarget": 48,
+      "minDockTarget": 55
+    },
+    {
+      "role": "teacher",
+      "theme": "dark",
+      "width": 375,
+      "oldHeader": 56,
+      "oldDock": 62,
+      "header": 56,
+      "dock": 62,
+      "overflow": 0,
+      "minHeaderTarget": 48,
+      "minDockTarget": 55
+    },
+    {
+      "role": "teacher",
+      "theme": "dark",
+      "width": 414,
+      "oldHeader": 56,
+      "oldDock": 62,
+      "header": 56,
+      "dock": 62,
+      "overflow": 0,
+      "minHeaderTarget": 48,
+      "minDockTarget": 55
+    },
+    {
+      "role": "teacher",
+      "theme": "dark",
+      "width": 1024,
+      "oldHeader": 56,
+      "oldDock": 0,
+      "header": 56,
+      "dock": 0,
+      "overflow": 0,
+      "minHeaderTarget": 48,
+      "minDockTarget": null
+    }
+  ],
+  "teacherDifferencesInPixelChannels": [
+    [
+      "teacher-light-390-header.png",
+      0
+    ],
+    [
+      "teacher-light-390-dock.png",
+      0
+    ],
+    [
+      "teacher-light-768-header.png",
+      0
+    ],
+    [
+      "teacher-light-768-dock.png",
+      0
+    ],
+    [
+      "teacher-light-1440-header.png",
+      0
+    ],
+    [
+      "teacher-light-320-header.png",
+      0
+    ],
+    [
+      "teacher-light-320-dock.png",
+      0
+    ],
+    [
+      "teacher-dark-390-header.png",
+      0
+    ],
+    [
+      "teacher-dark-390-dock.png",
+      0
+    ],
+    [
+      "teacher-dark-768-header.png",
+      0
+    ],
+    [
+      "teacher-dark-768-dock.png",
+      0
+    ],
+    [
+      "teacher-dark-1440-header.png",
+      0
+    ],
+    [
+      "teacher-dark-320-header.png",
+      0
+    ],
+    [
+      "teacher-dark-320-dock.png",
+      0
+    ]
+  ],
+  "teacherNonVisualChange": "Brand hit target height 32 -> 48 CSS pixels on mobile and tablet",
+  "checks": [
+    {
+      "name": "axe light 320",
+      "ok": true,
+      "details": {
+        "passed": 13,
+        "incomplete": [],
+        "violations": []
+      }
+    },
+    {
+      "name": "icons light 320",
+      "ok": true,
+      "details": [
+        17.06,
+        7.39,
+        10.04,
+        7.39,
+        7.39,
+        7.39,
+        7.39
+      ]
+    },
+    {
+      "name": "axe dark 390",
+      "ok": true,
+      "details": {
+        "passed": 13,
+        "incomplete": [],
+        "violations": []
+      }
+    },
+    {
+      "name": "icons dark 390",
+      "ok": true,
+      "details": [
+        15.43,
+        9.21,
+        7.33,
+        9.21,
+        9.21,
+        9.21,
+        9.21
+      ]
+    },
+    {
+      "name": "axe dark 1440",
+      "ok": true,
+      "details": {
+        "passed": 15,
+        "incomplete": [],
+        "violations": []
+      }
+    },
+    {
+      "name": "icons dark 1440",
+      "ok": true,
+      "details": [
+        8.36,
+        9.01,
+        9.21,
+        9.21,
+        9.21,
+        9.21,
+        9.21,
+        9.21,
+        9.21,
+        9.21
+      ]
+    },
+    {
+      "name": "axe light 1024",
+      "ok": true,
+      "details": {
+        "passed": 15,
+        "incomplete": [],
+        "violations": []
+      }
+    },
+    {
+      "name": "icons light 1024",
+      "ok": true,
+      "details": [
+        5.05,
+        10.53,
+        7.39,
+        7.39,
+        7.39,
+        7.39,
+        7.39,
+        7.39,
+        7.39,
+        7.39
+      ]
+    },
+    {
+      "name": "student exam badge",
+      "ok": true
+    },
+    {
+      "name": "drawer destinations",
+      "ok": true
+    },
+    {
+      "name": "focus returns to menu",
+      "ok": true
+    },
+    {
+      "name": "bell unread label",
+      "ok": true
+    },
+    {
+      "name": "preview links",
+      "ok": true
+    },
+    {
+      "name": "profile theme control",
+      "ok": true
+    },
+    {
+      "name": "/student/practice",
+      "ok": true,
+      "details": {
+        "height": 62,
+        "overflow": 0,
+        "page": 0,
+        "active": "/student/practice",
+        "padding": "84.4px",
+        "min": 58.078125
+      }
+    },
+    {
+      "name": "/student/practice sticky + clear",
+      "ok": true,
+      "details": 22.625
+    },
+    {
+      "name": "/student/flash-anzan",
+      "ok": true,
+      "details": {
+        "height": 62,
+        "overflow": 0,
+        "page": 0,
+        "active": "/student/flash-anzan",
+        "padding": "84.4px",
+        "min": 57.5
+      }
+    },
+    {
+      "name": "/student/flash-anzan sticky + clear",
+      "ok": true,
+      "details": 22.6875
+    },
+    {
+      "name": "/student/homework",
+      "ok": true,
+      "details": {
+        "height": 62,
+        "overflow": 0,
+        "page": 0,
+        "active": "/student/homework",
+        "padding": "84.4px",
+        "min": 57.625
+      }
+    },
+    {
+      "name": "/student/homework sticky + clear",
+      "ok": true,
+      "details": 22.203125
+    },
+    {
+      "name": "/student/ranking",
+      "ok": true,
+      "details": {
+        "height": 62,
+        "overflow": 0,
+        "page": 0,
+        "active": "/student/ranking",
+        "padding": "84.4px",
+        "min": 58.078125
+      }
+    },
+    {
+      "name": "/student/ranking sticky + clear",
+      "ok": true,
+      "details": 38.15625
+    },
+    {
+      "name": "/student",
+      "ok": true,
+      "details": {
+        "height": 62,
+        "overflow": 0,
+        "page": 0,
+        "active": "/student",
+        "padding": "84.4px",
+        "min": 58.078125
+      }
+    },
+    {
+      "name": "/student sticky + clear",
+      "ok": true,
+      "details": 22.3125
+    },
+    {
+      "name": "nested current",
+      "ok": true
+    },
+    {
+      "name": "back target",
+      "ok": true
+    },
+    {
+      "name": "/student/notifications menu and no false active",
+      "ok": true
+    },
+    {
+      "name": "/student/help/install menu and no false active",
+      "ok": true
+    },
+    {
+      "name": "/account menu and no false active",
+      "ok": true
+    },
+    {
+      "name": "long labels + safe insets",
+      "ok": true,
+      "details": [
+        80,
+        96,
+        0
+      ]
+    },
+    {
+      "name": "keyboard forced colours reduced motion",
+      "ok": true,
+      "details": [
+        "/student/practice",
+        "solid",
+        "1px",
+        "0s"
+      ]
+    },
+    {
+      "name": "visualViewport simulation",
+      "ok": true,
+      "details": [
+        "hidden",
+        "visible"
+      ]
+    },
+    {
+      "name": "active practice no navigation",
+      "ok": true,
+      "details": "REVIEW"
+    },
+    {
+      "name": "exam no navigation",
+      "ok": true
+    },
+    {
+      "name": "prepare no nav",
+      "ok": true
+    },
+    {
+      "name": "live Flash no nav",
+      "ok": true
+    },
+    {
+      "name": "return from Flash",
+      "ok": true
+    },
+    {
+      "name": "Teacher More and history",
+      "ok": true
+    }
+  ],
+  "flashDisabled": [
+    {
+      "name": "disabled Flash dock",
+      "ok": true
+    },
+    {
+      "name": "disabled Flash drawer",
+      "ok": true
+    }
+  ]
+}

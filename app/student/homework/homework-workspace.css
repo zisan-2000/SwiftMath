@@ -238,28 +238,6 @@
 @media (width < 64rem) {
   .hw-workspace { padding-block-end: calc(var(--atelier-dock-size) + var(--v6-space-5)); }
   .student-portal #main-content:has(.hw-workspace) .app-page-heading { margin-block-end: .65rem; }
-  .atelier-theme:has(.hw-workspace) .sv-mobile-title {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .atelier-theme:has(.hw-workspace) .atelier-dock {
-    display: flex;
-    container: homework-dock / inline-size;
-    overflow-x: auto;
-  }
-  .atelier-theme:has(.hw-workspace) .atelier-dock a {
-    flex: 1 0 0;
-    min-inline-size: 44px;
-  }
-}
-
-@container homework-dock (width < 19em) {
-  .atelier-theme:has(.hw-workspace) .atelier-dock a {
-    flex: 1 0 auto;
-    padding-inline: .4em;
-    white-space: nowrap;
-  }
 }
 
 @container (width < 20rem) {

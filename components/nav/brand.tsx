@@ -40,6 +40,7 @@ export function Brand({
   instituteName,
   role,
   logoUrl,
+  pageTitle,
   className,
   onNavigate,
 }: {
@@ -47,6 +48,7 @@ export function Brand({
   role: Role;
   /** Optional white-label logo URL; falls back to the platform glyph. */
   logoUrl?: string | null;
+  pageTitle?: string;
   className?: string;
   onNavigate?: () => void;
 }) {
@@ -54,7 +56,7 @@ export function Brand({
     <Link
       href={roleHomePath(role)}
       onNavigate={onNavigate}
-      aria-label={role === "ADMIN" ? undefined : `${instituteName} ${APP_NAME}`}
+      aria-label={role === "TEACHER" ? `${instituteName} ${APP_NAME}` : undefined}
       className={cn(
         "flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         className,
@@ -66,7 +68,8 @@ export function Brand({
           {instituteName}
         </span>
         <span className="block text-xs leading-tight text-muted-foreground">
-          {APP_NAME}
+          {pageTitle ?? APP_NAME}
+          {role === "STUDENT" && <span className="sr-only"> Go to home</span>}
         </span>
       </span>
     </Link>

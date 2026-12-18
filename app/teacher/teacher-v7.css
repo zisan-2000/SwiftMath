@@ -30,10 +30,10 @@
   --tv7-radius: .875rem;
   --tv7-control: .625rem;
   --tv7-sheet: 1.4rem;
-  --tv7-touch: 48px;
-  --tv7-motion: 160ms ease-out;
-  --tv7-header: calc(56px + env(safe-area-inset-top, 0px));
-  --tv7-dock: calc(62px + env(safe-area-inset-bottom, 0px));
+  --tv7-touch: var(--workspace-touch);
+  --tv7-motion: var(--workspace-motion);
+  --tv7-header: calc(var(--workspace-header) + var(--workspace-top));
+  --tv7-dock: var(--workspace-dock);
   --tv7-sans: var(--font-geist-sans), "Noto Sans Bengali", "Nirmala UI", system-ui, sans-serif;
   --tv7-editorial: Georgia, "Noto Serif Bengali", "Nirmala UI", serif;
   font-family: var(--tv7-sans);
@@ -67,6 +67,11 @@
   outline-offset: 2px;
 }
 .tv7-shell {
+  --nav-surface: var(--tv7-paper);
+  --nav-line: var(--tv7-line);
+  --nav-action: var(--tv7-action);
+  --nav-selected: var(--tv7-selected);
+  --nav-muted: var(--tv7-muted);
   display: flex;
   min-height: 100svh;
   background: var(--tv7-bg);
@@ -74,20 +79,7 @@
 }
 .tv7-shell-body { min-width: 0; width: 100%; }
 .tv7-skip:focus { position: fixed; z-index: 60; inset: .5rem auto auto .5rem; padding: .75rem; background: var(--tv7-paper); }
-.tv7-topbar {
-  position: sticky;
-  inset-block-start: 0;
-  z-index: 30;
-  display: flex;
-  gap: .375rem;
-  align-items: center;
-  min-height: var(--tv7-header);
-  padding: env(safe-area-inset-top, 0px) max(.65rem, env(safe-area-inset-right, 0px)) 0 max(.65rem, env(safe-area-inset-left, 0px));
-  background: var(--tv7-paper);
-  border-block-end: 1px solid var(--tv7-line);
-}
 .tv7-topbar > div:last-child { gap: 0; flex: none; }
-.tv7-topbar button, .tv7-top-back { min-height: var(--tv7-touch); min-width: var(--tv7-touch); }
 .tv7-top-back { display: grid; place-items: center; flex: none; border-radius: var(--tv7-control); }
 .tv7-top-brand { min-width: 0; }
 .tv7-top-brand > :first-child { width: 32px; height: 32px; }
@@ -139,41 +131,8 @@
 .tv7 [aria-label="Group sections"] { max-width: 100%; padding-inline: .25rem; margin-inline: 0; }
 .tv7 [aria-label="Group sections"] a { display: flex; align-items: center; min-height: var(--tv7-touch); color: var(--tv7-muted); }
 .tv7 [aria-label="Group sections"] a[aria-current] { color: var(--tv7-action); border-color: var(--tv7-action); }
-.tv7-dock {
-  position: fixed;
-  inset: auto 0 0;
-  z-index: 35;
-  display: flex;
-  container: tv7-dock / inline-size;
-  gap: .125rem;
-  overflow: auto hidden;
-  align-items: stretch;
-  min-height: var(--tv7-dock);
-  padding: 3px max(4px,env(safe-area-inset-right,0px)) calc(3px + env(safe-area-inset-bottom,0px)) max(4px,env(safe-area-inset-left,0px));
-  border-block-start: 1px solid var(--tv7-line);
-  background: var(--tv7-paper);
-}
-.tv7-dock[data-keyboard] { visibility: hidden; }
-.tv7-dock > :is(a,button) {
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  flex: 1 0 0;
-  gap: 2px;
-  min-inline-size: var(--tv7-touch);
-  min-block-size: var(--tv7-touch);
-  padding: .15em;
-  border-radius: var(--tv7-control);
-  font-size: .72rem;
-  font-weight: 650;
-  line-height: 1.18;
-  color: var(--tv7-muted);
-}
-.tv7-dock > :is(a,button):focus-visible { outline-offset: -2px; }
-.tv7-dock > :is(a,button) > span { display: grid; place-items: center; min-width: 38px; min-height: 27px; border-radius: .6rem; transition: background-color var(--tv7-motion); }
-.tv7-dock [aria-current] { color: var(--tv7-action); font-weight: 780; }
-.tv7-dock :is([aria-current], [aria-expanded=true], :active) > span { background: var(--tv7-selected); }
-.tv7 :is(.tv7-dock,.tv7-side-nav,.tv7-sheet,.tv7-jump,.tv7-primary,.tv7-top-back,.tv7-student-link) svg { width: 19px; height: 19px; flex-shrink: 0; stroke-width: 1.8; }
+.tv7-dock { z-index: 35; container: tv7-dock / inline-size; }
+.tv7 :is(.tv7-side-nav,.tv7-sheet,.tv7-jump,.tv7-primary,.tv7-top-back,.tv7-student-link) svg { width: 19px; height: 19px; flex-shrink: 0; stroke-width: 1.8; }
 @container tv7-dock (width < 18em) {
   .tv7-dock > :is(a,button) { flex: 1 0 auto; white-space: nowrap; padding-inline: .45em; }
 }
@@ -351,9 +310,6 @@
   .tv7-main { padding: var(--tv7-space-8); }
   .tv7-main[data-wide] { max-width: 82rem; }
   .tv7-review-layout[data-split] { grid-template-columns: minmax(0, 1.1fr) minmax(0,1fr); }
-}
-@media (forced-colors: active) {
-  .tv7-dock [aria-current] { border: 1px solid Highlight; }
 }
 @media (prefers-reduced-motion: reduce) {
   .tv7 *, .tv7.tv7-sheet[data-state] { animation: none !important; transition: none !important; }

@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { DockIcon, WorkspaceDock } from "@/components/nav/workspace-dock";
+import { useSyncExternalStore } from "react";
 import { Content as SheetContent } from "@radix-ui/react-dialog";
 import { ArrowRight, BookOpen, ChartNoAxesColumnIncreasing, ClipboardList, Ellipsis, Home, UserRound, X } from "lucide-react";
 import { NAV_ITEMS, getActiveHref } from "@/components/nav/nav-config";
@@ -109,36 +110,10 @@ export function TeacherDock({ access }: { access: TeacherNavigationAccess }) {
   const pathname = usePathname();
   const active = getTeacherSection(pathname);
   const moreOpen = useSyncExternalStore(subscribeToMoreHistory, isMoreHistoryEntry, () => false);
-  const dock = useRef<HTMLElement>(null);
-  useEffect(() => {
-    const viewport = window.visualViewport;
-    if (!viewport) return;
-    let baseHeight = viewport.height;
-    let width = window.innerWidth;
-    function update() {
-      if (!viewport) return;
-      const field = document.activeElement;
-      const editing = field?.matches("input:not([type=checkbox]):not([type=radio]):not([readonly]), textarea:not([readonly]), [contenteditable=true]");
-      if (!editing || width !== window.innerWidth) {
-        baseHeight = viewport.height;
-        width = window.innerWidth;
-      }
-      dock.current?.toggleAttribute("data-keyboard", Boolean(editing && viewport.scale === 1 && baseHeight - viewport.height > 120));
-    }
-    viewport.addEventListener("resize", update);
-    document.addEventListener("focusin", update);
-    document.addEventListener("focusout", update);
-    return () => {
-      viewport.removeEventListener("resize", update);
-      document.removeEventListener("focusin", update);
-      document.removeEventListener("focusout", update);
-    };
-  }, [pathname]);
-
   return (
-    <nav className="tv7-dock" aria-label="Teacher quick navigation" ref={dock}>
+    <WorkspaceDock className="tv7-dock" label="Teacher quick navigation">
       <Link href="/teacher" aria-current={active === "home" ? "page" : undefined}>
-        <span><Home aria-hidden="true" /></span>Home
+        <DockIcon icon={Home} />Home
       </Link>
       {sections.map(({ id, title, routes, icon: Icon }) => {
         const links = sectionLinks(access, routes);
@@ -146,14 +121,14 @@ export function TeacherDock({ access }: { access: TeacherNavigationAccess }) {
         if (!root) return null;
         if (id !== "more") return (
           <Link key={id} href={root.href} aria-current={active === id ? (pathname === root.href ? "page" : "location") : undefined}>
-            <span><Icon aria-hidden="true" /></span>{title}
+            <DockIcon icon={Icon} />{title}
           </Link>
         );
         return (
           <Dialog key={id} open={moreOpen} onOpenChange={changeMoreOpen}>
             <DialogTrigger asChild>
               <button type="button" aria-current={active === id ? "location" : undefined}>
-                <span><Icon aria-hidden="true" /></span>{title}
+                <DockIcon icon={Icon} />{title}
               </button>
             </DialogTrigger>
             <DialogPortal>
@@ -188,6 +163,6 @@ export function TeacherDock({ access }: { access: TeacherNavigationAccess }) {
           </Dialog>
         );
       })}
-    </nav>
+    </WorkspaceDock>
   );
 }

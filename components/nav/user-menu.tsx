@@ -76,15 +76,15 @@ export function UserMenu({
     <DropdownMenu modal={!student}>
       <DropdownMenuTrigger
         disabled={busy}
-        aria-label={admin ? undefined : compact ? `${initials(user.name)} ${user.name} ${user.role.toLowerCase()} account menu` : `Account menu for ${user.name}`}
+        aria-label={admin || student ? undefined : compact ? `${initials(user.name)} ${user.name} ${user.role.toLowerCase()} account menu` : `Account menu for ${user.name}`}
         data-compact-account={compact || undefined}
         className={cn(
           "flex min-h-9 items-center gap-2 rounded-full py-1 pl-1 pr-2 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 sm:rounded-xl sm:py-1.5 sm:pl-2 sm:pr-3",
           student && "atelier-profile-trigger",
         )}
       >
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground" aria-hidden="true">
-          {student ? <UserIcon size={16} aria-hidden="true" /> : initials(user.name)}
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground" aria-hidden={!student}>
+          {initials(user.name)}
         </span>
         {admin && <span className="sr-only sm:hidden">Account menu for {user.name}</span>}
         <span className="hidden min-w-0 sm:block">
@@ -95,6 +95,7 @@ export function UserMenu({
             {user.role}
           </span>
         </span>
+        {student && <span className="sr-only">Account menu<span className="md:hidden"> for {user.name}</span></span>}
         <ChevronDown className="hidden h-4 w-4 text-muted-foreground sm:block" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" sideOffset={student ? 8 : undefined} collisionPadding={student ? 12 : undefined} container={container} className={student ? "atelier-profile-menu" : "w-56"}>

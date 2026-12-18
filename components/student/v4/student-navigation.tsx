@@ -60,5 +60,11 @@ export function StudentPageContext({ title }: { title: string }) {
   const active = getActiveHref(items, usePathname());
   const group = groups.find(({ items }) => items.some(({ href }) => href === active));
   const label = group?.items.find(({ href }) => href === active)?.label;
-  return <p className="atelier-context">{label === title ? group?.label : label}</p>;
+  const parent = label === title ? group?.label : label;
+  return (
+    <p className="atelier-context">
+      {parent && <span>{parent}</span>}
+      <strong>{title}</strong>
+    </p>
+  );
 }

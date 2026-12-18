@@ -105,16 +105,13 @@ export function StudentHeader({ instituteName, instituteLogoUrl, studentName, fl
   const isGlobalRanking = usePathname() === "/student/ranking/global";
   return (
     <>
-      <header className="atelier-header">
+      <header className="workspace-topbar atelier-header">
         {isGlobalRanking ? (
           <Link className="atelier-control sv-mobile-back" href="/student/ranking" aria-label="Back to institute ranking">
             <ArrowLeft aria-hidden="true" />
           </Link>
         ) : <StudentDrawer instituteName={instituteName} instituteLogoUrl={instituteLogoUrl} flashEnabled={flashEnabled} container={container} />}
-        <div className="sv-mobile-identity">
-          <span className="sv-mobile-title">{title}</span>
-          <Brand role="STUDENT" instituteName={instituteName} logoUrl={instituteLogoUrl} className="atelier-mobile-brand" />
-        </div>
+        <Brand role="STUDENT" instituteName={instituteName} logoUrl={instituteLogoUrl} pageTitle={title} className="atelier-mobile-brand" />
         <StudentPageContext title={title} />
         <div className="atelier-header-actions">
           <StudentNotifications container={container} />

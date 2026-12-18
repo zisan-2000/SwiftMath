@@ -1,0 +1,76 @@
+/* Shared geometry. The role themes supply the surface, line, ink and selection colours. */
+:where(.tv7, .atelier-theme) {
+  --workspace-touch: 48px;
+  --workspace-top: env(safe-area-inset-top, 0px);
+  --workspace-bottom: env(safe-area-inset-bottom, 0px);
+  --workspace-header: 56px;
+  --workspace-dock: calc(62px + var(--workspace-bottom));
+  --workspace-motion: 160ms ease-out;
+}
+
+.workspace-topbar {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 30;
+  display: flex;
+  gap: .375rem;
+  align-items: center;
+  min-height: calc(var(--workspace-header) + var(--workspace-top));
+  padding: var(--workspace-top) max(.65rem, env(safe-area-inset-right, 0px)) 0 max(.65rem, env(safe-area-inset-left, 0px));
+  background: var(--nav-surface);
+  border-block-end: 1px solid var(--nav-line);
+}
+.workspace-topbar :is(button, a) {
+  min-height: var(--workspace-touch);
+  min-width: var(--workspace-touch);
+}
+
+.workspace-dock {
+  position: fixed;
+  inset: auto 0 0;
+  display: flex;
+  gap: .125rem;
+  overflow: auto hidden;
+  align-items: stretch;
+  min-height: var(--workspace-dock);
+  padding: 3px max(4px,env(safe-area-inset-right,0px)) calc(3px + var(--workspace-bottom)) max(4px,env(safe-area-inset-left,0px));
+  border-block-start: 1px solid var(--nav-line);
+  background: var(--nav-surface);
+}
+.workspace-dock[data-keyboard] { visibility: hidden; }
+.workspace-dock > :is(a,button) {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  flex: 1 0 0;
+  gap: 2px;
+  min-inline-size: var(--workspace-touch);
+  min-block-size: var(--workspace-touch);
+  padding: .15em;
+  border-radius: .625rem;
+  font-size: .72rem;
+  font-weight: 650;
+  line-height: 1.18;
+  color: var(--nav-muted);
+}
+:is(.tv7,.atelier-theme) .workspace-dock > :is(a,button):focus-visible { outline-offset: -2px; }
+.workspace-dock-icon {
+  display: grid;
+  place-items: center;
+  min-width: 38px;
+  min-height: 27px;
+  border-radius: .6rem;
+  transition: background-color var(--workspace-motion);
+}
+.workspace-dock-icon svg { width: 19px; height: 19px; flex-shrink: 0; stroke-width: 1.8; }
+.workspace-dock [aria-current] { color: var(--nav-action); font-weight: 780; }
+.workspace-dock :is([aria-current], [aria-expanded=true], :active) > .workspace-dock-icon { background: var(--nav-selected); }
+@media (width >= 64rem), print {
+  .workspace-dock { display: none; }
+}
+@media (forced-colors: active) {
+  .workspace-dock [aria-current] { border: 1px solid Highlight; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .workspace-dock-icon { transition: none; }
+}

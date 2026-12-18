@@ -301,22 +301,6 @@
   animation: v6-celebration var(--v6-reveal) var(--v6-spring);
 }
 
-@media (width < 64rem) {
-  .atelier-theme:has(.v6-home) .atelier-dock {
-    border-block-start-color: var(--v4-line);
-    background: var(--v4-surface);
-  }
-  .atelier-theme:has(.v6-home) .atelier-dock a {
-    touch-action: manipulation;
-    transition: color var(--v4-feedback), transform var(--v4-press) var(--v4-ease);
-  }
-  .atelier-theme:has(.v6-home) .atelier-dock a:active { transform: scale(.94); }
-  .atelier-theme:has(.v6-home) .atelier-dock a[aria-current="page"] .atelier-dock-symbol {
-    outline: 1px solid var(--v4-action);
-    outline-offset: 2px;
-  }
-}
-
 @keyframes v6-reveal { from { opacity: 0; transform: translateY(.2rem); } to { opacity: 1; transform: translateY(0); } }
 @keyframes v6-ring-fill { from { stroke-dasharray: 0 1; } }
 @keyframes v6-bead-nod { 0%, 100% { transform: rotate(0); } 55% { transform: rotate(-7deg) translateY(-2px); } }

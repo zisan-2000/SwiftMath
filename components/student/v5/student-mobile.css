@@ -10,9 +10,6 @@
   scroll-margin-block-start: 5rem;
 }
 
-.sv-mobile-identity { display: none; }
-[data-student-v5] .atelier-header .sv-mobile-back { display: none; }
-
 .sv-connection {
   display: flex;
   align-items: center;
@@ -195,26 +192,6 @@
 .sv-route-error h1 { font-size: clamp(1.5rem, 4vw, 2rem); font-weight: 720; }
 .sv-route-error > div { display: flex; gap: .5rem; flex-wrap: wrap; }
 .sv-error-reference { color: var(--sv-muted); font-size: .875rem; }
-
-@media (width < 64rem) {
-  [data-student-v5] .atelier-header .sv-mobile-back { display: inline-flex; }
-  .sv-mobile-identity { display: grid; min-width: 0; flex: 1; }
-  .sv-mobile-title { font-size: .875rem; font-weight: 740; line-height: 1.25; overflow-wrap: anywhere; }
-  .sv-mobile-identity .atelier-mobile-brand { gap: .35rem; padding-block: .2rem; }
-  .sv-mobile-identity .atelier-mobile-brand > :is(img, span:first-child) { width: 1.25rem; height: 1.25rem; }
-  .sv-mobile-identity .atelier-mobile-brand > span:last-child > span:first-child {
-    color: var(--v4-muted);
-    font-size: .75rem;
-    line-height: 1.2;
-  }
-  [data-student-v5] .atelier-theme { --atelier-dock-size: calc(4.05rem + env(safe-area-inset-bottom, 0px)); }
-  [data-student-v5] .atelier-dock a { min-height: var(--sv-primary-touch); }
-  [data-student-v5] .atelier-dock a[aria-current] .atelier-dock-symbol {
-    color: var(--v4-on-action);
-    background: var(--v4-action);
-    border-radius: 1rem;
-  }
-}
 
 @media (width < 48rem) {
   [data-student-v5] [data-student-portal] #main-content {

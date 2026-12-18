@@ -3,6 +3,7 @@
 @import "../components/dashboard/dashboard.css";
 @import "../components/flash-anzan/flash.css";
 @import "../components/dashboard/dashboard-refinement.css";
+@import "../components/nav/workspace-navigation.css";
 
 .report-table th, .report-table td { padding: .65rem; border-bottom: 1px solid var(--border); vertical-align: top; }
 .report-table th { font-weight: 600; background: var(--muted); }

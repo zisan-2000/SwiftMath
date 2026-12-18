@@ -31,7 +31,7 @@ export function TeacherAppShell({
         <TeacherSidebar access={access} />
       </aside>
       <div className="tv7-shell-body">
-        <header className="tv7-topbar">
+        <header className="workspace-topbar tv7-topbar">
           {backHref && <Link className="tv7-top-back" href={backHref} aria-label={backLabel ?? "Back"}><ArrowLeft aria-hidden="true" /></Link>}
           <Brand className="tv7-top-brand" instituteName={instituteName} role="TEACHER" logoUrl={instituteLogoUrl} />
           <HeaderActions user={user} compactAccount />
