@@ -10,6 +10,10 @@ import {
 import { can } from "@/server/permissions";
 import { teacherGroupScope, lockTeacherGroup } from "@/server/group-access";
 import { flashAnzanEnabled } from "@/server/flash-anzan-flag";
+import {
+  constrainSession, defaultSoundPolicy, readPolicy, readPreference, readSession, resolveMix,
+  soundPreset, validateSession, type SoundSession, type SoundMix, type PersonalSound,
+} from "@/lib/flash-sound";
 import { flashAssignmentWindow, flashAttemptRestriction, flashExerciseRestriction } from "@/lib/flash-start-eligibility";
 import {
   FLASH_MIN_DELIVERY_GAP_MS,
@@ -83,6 +87,49 @@ function snapshot(value: Prisma.JsonValue): FlashSnapshot {
   const v = value as unknown as FlashSnapshot;
   return { ...validateFlashSet(v), revision: v.revision };
 }
+async function policyFor(db: Tx, instituteId: string) {
+  const { flashSoundPolicy } = await db.institute.findUniqueOrThrow({
+    where: { id: instituteId }, select: { flashSoundPolicy: true },
+  });
+  return flashSoundPolicy == null ? defaultSoundPolicy : readPolicy(flashSoundPolicy);
+}
+
+export async function flashSoundPolicy(actor: Actor, present = false) {
+  const user = await flashActor(actor, present ? PERMISSIONS.FLASH_PRESENT : PERMISSIONS.FLASH_MANAGE);
+  return policyFor(prisma, user.instituteId);
+}
+
+export async function saveFlashSoundPolicy(actor: Actor, input: unknown) {
+  const user = await flashActor(actor, PERMISSIONS.FLASH_MANAGE);
+  if (user.role !== "ADMIN") throw new FlashError("Only institute admins may change sound policy.");
+  const policy = readPolicy(input);
+  await prisma.$transaction(async tx => {
+    await tx.institute.update({ where: { id: user.instituteId }, data: { flashSoundPolicy: policy } });
+    await event(tx, user, "SOUND_POLICY_UPDATED", user.instituteId);
+  });
+}
+
+export async function saveFlashPreference(actor: Actor, input: unknown) {
+  const user = await flashActor(actor, PERMISSIONS.FLASH_SUBMIT);
+  const preference = readPreference(input);
+  await prisma.user.update({
+    where: { id: user.id, instituteId: user.instituteId, role: "STUDENT" },
+    data: { flashSoundPreference: preference }, select: { id: true },
+  });
+}
+
+export async function getFlashPreference(actor: Actor) {
+  const user = await flashActor(actor, PERMISSIONS.FLASH_SUBMIT);
+  const row = await prisma.user.findUniqueOrThrow({
+    where: { id: user.id }, select: { flashSoundPreference: true },
+  });
+  return row.flashSoundPreference == null ? undefined : readPreference(row.flashSoundPreference);
+}
+
+function assignedSounds(value: Prisma.JsonValue) {
+  const settings = (value as Prisma.JsonObject).soundSettings;
+  return settings == null ? null : readSession(settings);
+}
 function attemptWindows(config: FlashSetInput, ruleSnapshot: Prisma.JsonValue) {
   // Attempts started before a minimum gap was saved retain their assignment timing.
   const minimum = (ruleSnapshot as Prisma.JsonObject).minimumDeliveryGapMs;
@@ -124,9 +171,16 @@ export async function saveFlashSet(
 ) {
   const user = await flashActor(actor, PERMISSIONS.FLASH_MANAGE);
   const data = validateFlashSet(input);
+  const requested = (input as { soundSettings?: unknown }).soundSettings;
+  if (requested !== undefined && !data.soundEnabled)
+    throw new FlashError("Choose a sound profile to configure this session.");
   const { questions, ...fields } = data;
   if (options.id) integer(options.revision, 1, 2147483646, "Revision");
   return prisma.$transaction(async (tx) => {
+    const policy = await policyFor(tx, user.instituteId);
+    const soundSettings = requested === undefined
+      ? options.id ? undefined : soundPreset(policy)
+      : validateSession(policy, requested);
     if (options.id) {
       const updated = await tx.flashAnzanSet.updateMany({
         where: {
@@ -137,6 +191,7 @@ export async function saveFlashSet(
         },
         data: {
           ...fields,
+          soundSettings,
           status: options.publish ? "PUBLISHED" : "DRAFT",
           revision: { increment: 1 },
         },
@@ -152,6 +207,7 @@ export async function saveFlashSet(
       : await tx.flashAnzanSet.create({
           data: {
             ...fields,
+            soundSettings,
             instituteId: user.instituteId,
             createdById: user.id,
             status: options.publish ? "PUBLISHED" : "DRAFT",
@@ -282,10 +338,13 @@ export async function assignFlashSet(
     });
     if (!set || !level)
       throw new FlashError("Choose a published set and an active Flash level.");
-    const config: FlashSnapshot = {
+    const config: FlashSnapshot & { soundSettings?: SoundSession } = {
       ...validateFlashSet(set),
       revision: set.revision,
     };
+    if (set.soundSettings != null) {
+      config.soundSettings = constrainSession(await policyFor(tx, user.instituteId), readSession(set.soundSettings));
+    }
     // Placement is stable for recipient materialization, including an individual target.
     await tx.$queryRaw`SELECT id FROM "user" WHERE "instituteId"=${user.instituteId} AND "groupId"=${group.id} AND role='STUDENT' ORDER BY id FOR SHARE`;
     const students = await tx.user.findMany({
@@ -530,6 +589,10 @@ export async function startFlashAttempt(actor: Actor, recipientId: string) {
       throw new FlashError("You have used all attempts for this assignment.");
     const progress = await initializeProgress(tx, user);
     const config = snapshot(a.snapshot);
+    const [policy, owner] = await Promise.all([
+      policyFor(tx, user.instituteId),
+      tx.user.findUniqueOrThrow({ where: { id: user.id }, select: { flashSoundPreference: true } }),
+    ]);
     const minimumDeliveryGapMs = FLASH_MIN_DELIVERY_GAP_MS;
     const windows = flashWindows(config, minimumDeliveryGapMs);
     const endMs = windows.at(-1)!.end;
@@ -574,6 +637,8 @@ export async function startFlashAttempt(actor: Actor, recipientId: string) {
       windows,
       answerMode: config.answerMode,
       soundEnabled: config.soundEnabled,
+      soundMix: resolveMix(policy, assignedSounds(a.snapshot), config.soundEnabled),
+      personalSound: owner.flashSoundPreference == null ? undefined : readPreference(owner.flashSoundPreference),
       question: {
         position: 0,
         terms: config.questions[0].terms,
@@ -780,6 +845,8 @@ export async function approveFlashPromotion(actor: Actor, promotionId: string) {
 }
 
 export type FlashStudentView = {
+  soundMix?: SoundMix;
+  personalSound?: PersonalSound;
   id: string;
   status: string;
   name: string;
@@ -903,6 +970,7 @@ export async function studentFlashState(
     await tx.$queryRaw`SELECT id FROM flash_anzan_assignment WHERE id=${attempt.recipient.assignmentId} FOR SHARE`;
     const a = await tx.flashAnzanAssignment.findUniqueOrThrow({
         where: { id: attempt.recipient.assignmentId },
+        include: { institute: { select: { flashSoundPolicy: true } } },
       }),
       config = snapshot(a.snapshot),
       windows = attemptWindows(config, attempt.ruleSnapshot),
@@ -981,6 +1049,8 @@ export async function studentFlashState(
       startedAt: attempt.startedAt.getTime(),
       answerMode: config.answerMode,
       soundEnabled: config.soundEnabled,
+      soundMix: resolveMix(a.institute.flashSoundPolicy == null ? defaultSoundPolicy : readPolicy(a.institute.flashSoundPolicy),
+        assignedSounds(a.snapshot), config.soundEnabled),
       windows,
       ...playback,
       question:

@@ -152,6 +152,7 @@ enum HomeworkSubmissionStatus {
 
 /// An institute is the top-level tenant. SEFT is the only active one in Phase 1.
 model Institute {
+  flashSoundPolicy Json?
   flashSets FlashAnzanSet[]
   flashAssignments FlashAnzanAssignment[]
   flashLevels FlashAnzanLevel[]
@@ -236,6 +237,7 @@ model CurriculumVersion {
 // ---------------------------------------------------------------------------
 
 model User {
+  flashSoundPreference Json?
   flashSets FlashAnzanSet[] @relation("FlashCreator")
   flashAssignments FlashAnzanAssignment[] @relation("FlashAssigner")
   flashRecipients FlashAnzanAssignmentRecipient[]
@@ -1288,6 +1290,7 @@ model PushSubscription {
 
 // Independent Flash Anzan domain. No relation to Level or PracticeSession.
 model FlashAnzanSet {
+  soundSettings Json?
   id String @id @default(cuid())
   instituteId String
   institute Institute @relation(fields: [instituteId], references: [id], onDelete: Restrict)

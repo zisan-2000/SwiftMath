@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import {
@@ -10,34 +10,46 @@ import {
   missedFlashNumber,
   type FlashSetInput,
 } from "@/lib/flash-anzan";
-import { createFlashAudio, updateFlashReadyAlert } from "@/components/flash-anzan/flash-audio";
+import { legacyMix, type SoundMix } from "@/lib/flash-sound";
+import { createFlashAudio, createSoundController } from "@/components/flash-anzan/flash-audio";
 import { FlashStage, type FlashStageTone } from "./flash-stage";
 
 export function FlashPresentation({
   set,
+  mix = legacyMix,
   exitHref,
   onExit,
 }: {
   set: FlashSetInput;
+  mix?: SoundMix;
   exitHref?: string;
   onExit?: () => void;
 }) {
+  const permitted = useMemo(() => Object.values(mix).some(event => event.enabled), [mix]);
   const [running, setRunning] = useState(false),
     [paused, setPaused] = useState(false),
-    [sound, setSound] = useState(set.soundEnabled),
+    [sound, setSound] = useState(set.soundEnabled && permitted),
     [showAnswers, setShowAnswers] = useState(false);
   const [elapsed, setElapsed] = useState(0),
     [notice, setNotice] = useState("");
   const clock = useRef({ anchor: 0, accumulated: 0 });
   const audio = useRef<ReturnType<typeof createFlashAudio> | null>(null);
-  const alerted = useRef(new Set<number>()),
-    container = useRef<HTMLDivElement>(null);
+  const [controller, setController] = useState(createSoundController);
+  const container = useRef<HTMLDivElement>(null);
   const windows = useMemo(() => flashWindows(set), [set]);
   const frame = flashWindowFrame(windows, elapsed),
     question = set.questions[frame.position];
-  const updateAlert = useEffectEvent((cue: ReturnType<typeof flashReadyCue>, now: number) => {
-    updateFlashReadyAlert(audio.current, alerted.current, sound, cue, now);
-  });
+  useLayoutEffect(() => {
+    const engine = audio.current;
+    if (!running || paused || !engine) return;
+    const volume = sound ? 100 : 0;
+    if (frame.phase === "COMPLETED") {
+      controller.finish(engine, mix, volume, { status: "COMPLETED", qualified: false });
+      return;
+    }
+    const currentTime = clock.current.accumulated + performance.now() - clock.current.anchor;
+    controller.frame(engine, mix, volume, windows, frame, Math.max(currentTime, elapsed), true);
+  }, [controller, elapsed, frame, mix, paused, running, sound, windows]);
   useEffect(() => {
     if (!running || paused) return;
     let raf = 0,
@@ -50,7 +62,7 @@ export function FlashPresentation({
       if (now - lastPaint >= 25 || nextFrame.phase !== lastFrame.phase || nextFrame.position !== lastFrame.position
         || nextFrame.numberIndex !== lastFrame.numberIndex || nextFrame.blank !== lastFrame.blank) {
         if (missedFlashNumber(windows, lastElapsed, nextElapsed)) {
-          audio.current?.stopAlert();
+          audio.current?.stop();
           clock.current.accumulated = lastElapsed;
           setPaused(true);
           setNotice(
@@ -58,7 +70,6 @@ export function FlashPresentation({
           );
           return;
         }
-        updateAlert(flashReadyCue(windows, nextFrame.phase, nextFrame.position, nextElapsed), now);
         lastElapsed = nextElapsed;
         lastFrame = nextFrame;
         setElapsed(nextElapsed);
@@ -69,7 +80,7 @@ export function FlashPresentation({
     raf = requestAnimationFrame(tick);
     const hide = () => {
       if (document.hidden) {
-        audio.current?.stopAlert();
+        audio.current?.stop();
         clock.current.accumulated = lastElapsed;
         setPaused(true);
         setNotice("Presentation paused while this tab was hidden.");
@@ -82,17 +93,15 @@ export function FlashPresentation({
     };
   }, [running, paused, windows]);
   useEffect(() => () => audio.current?.close(), []);
-  async function start() {
+  function start() {
     audio.current ??= createFlashAudio();
-    audio.current.stopAlert();
-    const activated = await audio.current.activate();
-    setNotice(
-      sound && !activated
-        ? "Sound could not be activated. Playback will continue silently."
-        : "",
-    );
+    audio.current.stop();
+    setNotice("");
+    if (sound) void audio.current.activate().then(activated => {
+      if (!activated) setNotice("Sound could not be activated. Playback will continue silently.");
+    });
     clock.current = { anchor: performance.now(), accumulated: 0 };
-    alerted.current.clear();
+    setController(createSoundController());
     setElapsed(0);
     setShowAnswers(false);
     setPaused(false);
@@ -103,7 +112,7 @@ export function FlashPresentation({
       clock.current.anchor = performance.now();
       setPaused(false);
     } else {
-      audio.current?.stopAlert();
+      audio.current?.stop();
       clock.current.accumulated = elapsed;
       setPaused(true);
     }
@@ -171,7 +180,7 @@ export function FlashPresentation({
             variant="outline"
             onClick={async () => {
               if (sound) {
-                audio.current?.stopAlert();
+                audio.current?.stop();
                 setSound(false);
                 return;
               }
@@ -181,6 +190,7 @@ export function FlashPresentation({
               setNotice(activated ? "" : "Sound is unavailable in this browser.");
             }}
             aria-pressed={sound}
+            disabled={!permitted}
           >
             {sound ? "Sound on" : "Sound off"}
           </Button>

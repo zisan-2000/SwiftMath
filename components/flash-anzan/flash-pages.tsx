@@ -18,12 +18,16 @@ import { loadInstituteBranding } from "@/server/institute-branding";
 import { requireFlashEnabled } from "@/server/flash-anzan-flag";
 import {
   flashWorkspace,
+  flashSoundPolicy,
+  getFlashPreference,
   getFlashSet,
   studentFlashState,
   studentFlashWorkspace,
 } from "@/server/flash-anzan";
 import { validateFlashSet, FlashError } from "@/lib/flash-anzan";
 import { FlashStudio } from "./flash-studio";
+import { AdminSoundSettings } from "./flash-sound-settings";
+import { constrainSession, readSession, resolveMix } from "@/lib/flash-sound";
 import { FlashPresentation } from "./flash-presentation";
 import {
   FlashAssignForm,
@@ -89,6 +93,7 @@ export async function FlashTeacherPage({ role }: { role: Role }) {
       can(user, PERMISSIONS.FLASH_REPORT),
     ]);
   const teacher = role === Role.TEACHER;
+  const policy = !teacher && manage ? await flashSoundPolicy(user) : null;
   return (
     <Frame role={role}>
       <div className={teacher ? "flash-workspace tv7-flash space-y-8" : "flash-workspace admin-flash-workspace space-y-6"}>
@@ -157,6 +162,7 @@ export async function FlashTeacherPage({ role }: { role: Role }) {
             )}
           </section>
         )}
+        {policy && <AdminSoundSettings initial={policy} />}
         {(report || assign) && (
           <section id="flash-assignment-list" className="space-y-4">
             <h2 className="text-xl font-semibold">
@@ -302,7 +308,7 @@ export async function FlashSetPage({
     if (!(await can(user, PERMISSIONS.FLASH_MANAGE))) notFound();
     return (
       <Frame role={role} title="Flash Anzan Studio">
-        <FlashStudio base={base} />
+        <FlashStudio base={base} policy={await flashSoundPolicy(user)} />
       </Frame>
     );
   }
@@ -310,19 +316,25 @@ export async function FlashSetPage({
     if (error instanceof FlashError) notFound();
     throw error;
   });
+  const policy = await flashSoundPolicy(user, play);
+  const session = set.soundSettings == null ? null : constrainSession(policy, readSession(set.soundSettings));
   return (
     <Frame
       role={role}
       title={play ? "Flash Anzan Presentation" : "Flash Anzan Studio"}
     >
       {play ? (
-        <div className={role === Role.TEACHER ? "tv7-presentation" : undefined}><FlashPresentation set={validateFlashSet(set)} exitHref={base} /></div>
+        <div className={role === Role.TEACHER ? "tv7-presentation" : undefined}>
+          <FlashPresentation set={validateFlashSet(set)} mix={resolveMix(policy, session, set.soundEnabled)} exitHref={base} />
+        </div>
       ) : (
         <FlashStudio
           key={`${set.id}:${set.revision}`}
           id={set.id}
           revision={set.revision}
           initial={validateFlashSet(set)}
+          policy={policy}
+          initialSound={session}
           base={base}
         />
       )}
@@ -366,12 +378,13 @@ function FlashFocusFrame({ institute, children, showCenterLink = false }: {
 
 export async function FlashPreparePage({ recipientId }: { recipientId: string }) {
   const { user, institute } = await context(Role.STUDENT, PERMISSIONS.FLASH_SUBMIT);
-  const workspace = await studentFlashWorkspace(user);
+  const [workspace, preference] = await Promise.all([studentFlashWorkspace(user), getFlashPreference(user)]);
   const exercise = workspace.recipients.find(({ id }) => id === recipientId);
   if (!exercise) notFound();
   return (
     <FlashFocusFrame institute={institute}>
       <PreparedFlashPlayer recipientId={recipientId} name={exercise.assignment.name}
+        preference={preference}
         unavailable={exercise.status !== "ready"} lastAttemptId={exercise.attempts[0]?.id} />
     </FlashFocusFrame>
   );

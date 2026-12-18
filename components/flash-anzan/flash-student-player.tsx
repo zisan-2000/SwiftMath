@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Maximize, Minimize, Volume2, VolumeX } from "lucide-react";
@@ -11,8 +11,12 @@ import type { FlashStudentView } from "@/server/flash-anzan";
 import {
   createFlashAudio,
   studentFlashAudio,
-  updateFlashReadyAlert,
+  createSoundController,
+  prepareResultCue,
+  takeResultCue,
 } from "@/components/flash-anzan/flash-audio";
+import { legacyMix, type PersonalSound } from "@/lib/flash-sound";
+import { useFlashPreference } from "./use-flash-preference";
 import {
   FlashPhaseBadge,
   FlashReadyIndicator,
@@ -40,16 +44,20 @@ export function PreparedFlashPlayer({
   name,
   unavailable,
   lastAttemptId,
+  preference,
 }: {
   recipientId: string;
   name: string;
   unavailable: boolean;
   lastAttemptId?: string;
+  preference?: PersonalSound;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const [activeId, setActiveId] = useState<string>();
+  const personal = useFlashPreference(preference);
+  const muteEdited = useRef(false);
   const [started, setStarted] = useState<{ view: FlashStudentView; clock: FlashClock; left: boolean }>();
   const guard = useRef(false);
   useEffect(() => {
@@ -63,6 +71,15 @@ export function PreparedFlashPlayer({
     <div className="flash-preparation-body">
       <h1 className="text-xl font-semibold">{name}</h1>
       <p id="flash-start-warning">Keep this tab and window open. Switching away, refreshing or leaving during playback can interrupt the exercise and use one of your allowed attempts.</p>
+      <label className="flex min-h-11 items-center gap-2">
+        <input type="checkbox" checked={personal.preference.muted} disabled={busy}
+          onChange={e => {
+            muteEdited.current = true;
+            personal.change({ ...personal.preference, muted: e.target.checked });
+          }} />
+        Mute my Flash sounds
+      </label>
+      {personal.failed && <p role="status">Could not save your sound preference for next time.</p>}
       {unavailable && <p role="status">This exercise cannot start right now. Check its availability in the Flash Anzan Center.</p>}
       <Button
         className="flash-action"
@@ -79,7 +96,7 @@ export function PreparedFlashPlayer({
           document.addEventListener("visibilitychange", hide);
           window.addEventListener("beforeunload", warnBeforeUnload);
           try {
-            void studentFlashAudio().activate();
+            if (!personal.preference.muted) void studentFlashAudio().activate();
             const sent = performance.now();
             const result = await startFlashAction(recipientId);
             if (!result.ok) {
@@ -91,7 +108,10 @@ export function PreparedFlashPlayer({
               setError("An attempt is already running. Keep its original tab open. Opening the saved attempt can interrupt it.");
               return;
             }
-            setStarted({ view: result.value.initial, clock: serverClock(result.value.initial, sent), left });
+            const fresh = result.value.initial.personalSound ?? personal.preference;
+            const view = { ...result.value.initial, personalSound: muteEdited.current
+              ? { ...fresh, muted: personal.preference.muted } : fresh };
+            setStarted({ view, clock: serverClock(view, sent), left });
             try {
               window.history.replaceState(window.history.state, "", `#attempt=${result.value.id}`);
             } catch {
@@ -179,6 +199,8 @@ function AnswerEntry({
     </form>
   );
 }
+type AnswerCommand = { position: number; answer: number | null };
+
 export function FlashStudentPlayer({ initial, startClock, leftDuringStart, saveRoute }: {
   initial: FlashStudentView;
   startClock?: FlashClock;
@@ -192,8 +214,17 @@ export function FlashStudentPlayer({ initial, startClock, leftDuringStart, saveR
     ),
     [error, setError] = useState(""),
     [ready, setReady] = useState(false),
-    [busy, setBusy] = useState(false),
-    [sound, setSound] = useState(false);
+    [busy, setBusy] = useState(false);
+  const { preference, change, failed } = useFlashPreference(initial.personalSound);
+  const mix = view.soundMix ?? initial.soundMix ?? legacyMix;
+  const permitted = initial.soundEnabled && Object.values(mix).some(row => row.enabled);
+  const sound = permitted && !preference.muted;
+  const volume = sound ? preference.volume : 0;
+  const [controller] = useState(createSoundController);
+  // A playback acknowledgement may still be in flight when the answer field appears.
+  // Freeze only a deliberate submission, never the draft during background sync.
+  const pendingAnswer = useRef<AnswerCommand | null>(null);
+  const [submittingPosition, setSubmittingPosition] = useState<number | null>(null);
   const [nextSequence, setNextSequence] = useState<FlashSequence | null>(null);
   const currentQuestion = useRef(initial.question);
   const preloaded = useRef<FlashSequence | null>(null);
@@ -203,7 +234,6 @@ export function FlashStudentPlayer({ initial, startClock, leftDuringStart, saveR
   const [playbackRetryAt, setPlaybackRetryAt] = useState<number | null>(null);
   const anchor = useRef({ clock: 0, elapsed: 0 }),
     audio = useRef<ReturnType<typeof createFlashAudio> | null>(null),
-    alerted = useRef(new Set<number>()),
     requestBusy = useRef(false),
     checkedPhase = useRef("");
   const initialized = useRef(false),
@@ -220,9 +250,14 @@ export function FlashStudentPlayer({ initial, startClock, leftDuringStart, saveR
   const [fullscreenHost, setFullscreenHost] = useState<HTMLElement | null>(null);
   const frame = flashWindowFrame(view.windows, elapsed),
     terminal = view.status !== "IN_PROGRESS";
-  const updateAlert = useEffectEvent((cue: ReturnType<typeof flashReadyCue>, now: number) => {
-    updateFlashReadyAlert(audio.current, alerted.current, sound, cue, now);
-  });
+  useEffect(() => {
+    if (initial.status !== "COMPLETED") return;
+    const cue = takeResultCue(initial.id);
+    if (!cue || document.hidden) return;
+    const engine = studentFlashAudio();
+    controller.finish(engine, cue.mix, cue.volume, initial);
+    return () => engine.stop();
+  }, [controller, initial]);
   useEffect(() => {
     const trackFullscreen = () => {
       const host = document.fullscreenElement === presentation.current ? presentation.current : null;
@@ -243,19 +278,25 @@ export function FlashStudentPlayer({ initial, startClock, leftDuringStart, saveR
   useEffect(() => {
     if (!terminal) return;
     if (exitRequested) router.replace(center);
-    else if (saveRoute) router.replace(`${center}/${initial.id}`);
-  }, [exitRequested, initial.id, router, saveRoute, terminal]);
+    else if (saveRoute) {
+      if (view.status === "COMPLETED" && !interrupted.current && !document.hidden)
+        prepareResultCue(initial.id, mix, volume);
+      router.replace(`${center}/${initial.id}`);
+    }
+  }, [exitRequested, initial.id, router, saveRoute, terminal, mix, volume, view.status]);
   const sync = useCallback(
     async function requestState(
-      command?: { position: number; answer: number | null } | "interrupt",
+      command?: AnswerCommand | "interrupt",
     ) {
       if (requestBusy.current) {
         if (command === "interrupt") pendingInterrupt.current = true;
+        else if (command && !pendingAnswer.current) pendingAnswer.current = command;
         return false;
       }
       requestBusy.current = true;
       setBusy(true);
       const start = performance.now();
+      let confirmed: FlashStudentView | undefined;
       const pending = command === "interrupt" ? undefined : pendingPlayback.current.entries().next().value;
       try {
         const result = pending
@@ -265,6 +306,7 @@ export function FlashStudentPlayer({ initial, startClock, leftDuringStart, saveR
           setError(result.error);
           return false;
         }
+        confirmed = result.value;
         anchor.current = serverClock(result.value, start);
         currentQuestion.current = result.value.question;
         if (result.value.playbackAcknowledged !== undefined) {
@@ -283,10 +325,19 @@ export function FlashStudentPlayer({ initial, startClock, leftDuringStart, saveR
         return false;
       } finally {
         requestBusy.current = false;
-        setBusy(false);
+        const queued = pendingAnswer.current;
+        pendingAnswer.current = null;
         if (pendingInterrupt.current) {
           pendingInterrupt.current = false;
           void requestState("interrupt");
+        } else if (queued && !interrupted.current && !document.hidden &&
+            confirmed?.status === "IN_PROGRESS" && confirmed.question?.position === queued.position &&
+            !confirmed.question.locked && confirmed.serverNow - confirmed.startedAt < confirmed.windows[queued.position].answerEnd) {
+          // Drain at most one explicit lock. The server still checks its actual receipt time.
+          void requestState(queued);
+        } else {
+          setSubmittingPosition(null);
+          setBusy(false);
         }
       }
     },
@@ -295,7 +346,7 @@ export function FlashStudentPlayer({ initial, startClock, leftDuringStart, saveR
   const stop = useCallback((message: string) => {
     if (interrupted.current) return;
     interrupted.current = true;
-    audio.current?.stopAlert();
+    audio.current?.stop();
     sequenceRequest.current = null;
     setReady(false);
     setInterruption(message);
@@ -327,10 +378,12 @@ export function FlashStudentPlayer({ initial, startClock, leftDuringStart, saveR
       }
       anchor.current = { clock: now, elapsed: sinceStart };
       setElapsed(sinceStart);
-      setSound(initial.soundEnabled && !!audio.current?.ready());
+      if (initial.soundEnabled && !initial.personalSound?.muted && !audio.current?.ready() &&
+          (!initial.soundMix || Object.values(initial.soundMix).some(row => row.enabled)))
+        setSoundMessage("Audio unavailable. Toggle sound to retry.");
       setReady(true);
     });
-  }, [initial.status, initial.windows, initial.soundEnabled, leftDuringStart, startClock, stop]);
+  }, [initial.status, initial.windows, initial.soundEnabled, initial.soundMix, initial.personalSound, leftDuringStart, startClock, stop]);
   useEffect(() => {
     if (terminal) return;
     const route = location.pathname + location.search;
@@ -342,6 +395,7 @@ export function FlashStudentPlayer({ initial, startClock, leftDuringStart, saveR
     window.addEventListener("popstate", pop);
     document.addEventListener("visibilitychange", hide);
     return () => {
+      pendingAnswer.current = null;
       window.removeEventListener("beforeunload", warnBeforeUnload);
       window.removeEventListener("pagehide", leave);
       window.removeEventListener("popstate", pop);
@@ -389,7 +443,6 @@ export function FlashStudentPlayer({ initial, startClock, leftDuringStart, saveR
           stop("The next sequence did not arrive before playback.");
           return;
         }
-        updateAlert(flashReadyCue(initial.windows, displayed.phase, displayed.position, currentElapsed), now);
         const next = initial.windows[displayed.position + 1];
         const request = sequenceRequest.current;
         if (next && currentElapsed >= flashSequenceReleaseAt(initial.windows, next.position)
@@ -407,7 +460,7 @@ export function FlashStudentPlayer({ initial, startClock, leftDuringStart, saveR
     raf = requestAnimationFrame(tick);
     return () => {
       cancelAnimationFrame(raf);
-      audio.current?.stopAlert();
+      audio.current?.stop();
     };
   }, [ready, terminal, stop, preload, initial.windows]);
   const q = view.question?.position === frame.position ? view.question : null;
@@ -483,9 +536,25 @@ export function FlashStudentPlayer({ initial, startClock, leftDuringStart, saveR
   const countingDown = ready && frame.phase === "COUNTDOWN";
   const cue = ready && !terminal ? flashReadyCue(view.windows, frame.phase, frame.position, elapsed) : null;
   const answering = ready && frame.phase === "ANSWER_PHASE";
+  useLayoutEffect(() => {
+    if (!answering) return;
+    return () => { pendingAnswer.current = null; };
+  }, [answering, frame.position]);
   const feedback = view.answerMode === "EACH" && (answering || tone === "gap")
     ? view.answers.find((answer) => answer.position === frame.position && answer.correctAnswer !== undefined)
     : undefined;
+  // Commit the visible frame first. Synchronization and retries never drive a second audio clock.
+  useLayoutEffect(() => {
+    const engine = audio.current;
+    if (!ready || terminal || !engine || interrupted.current) return;
+    if (error) {
+      engine.stop();
+      return;
+    }
+    const currentTime = Math.max(elapsed, anchor.current.elapsed + performance.now() - anchor.current.clock);
+    controller.frame(engine, mix, volume, view.windows, frame, currentTime, term !== undefined,
+      feedback?.studentAnswer != null ? feedback.isCorrect : undefined);
+  }, [controller, elapsed, error, feedback, frame, mix, ready, term, terminal, view.windows, volume]);
   const stageValue = !ready ? "Checking attempt…" : countingDown
     ? Math.ceil(frame.remaining / 1000) : showingNumber
       ? frame.blank ? "\u00a0" : term === undefined ? "Loading…" : term >= 0 ? `+${term}` : String(term)
@@ -501,22 +570,32 @@ export function FlashStudentPlayer({ initial, startClock, leftDuringStart, saveR
               <Button ref={exitButton} type="button" variant="outline" className="flash-control" disabled={exitRequested} onClick={() => setExitOpen(true)}>
                 Exit exercise
               </Button>
-              <Button type="button" variant="outline" className="flash-control" aria-pressed={sound}
+              <Button type="button" variant="outline" className="flash-control" aria-pressed={sound} disabled={!permitted}
                 onClick={async () => {
                   audio.current ??= createFlashAudio();
                   if (sound) {
-                    audio.current.stopAlert();
-                    setSound(false);
+                    audio.current.stop();
+                    change({ ...preference, muted: true });
                     setSoundMessage("");
                     return;
                   }
                   const activated = await audio.current.activate();
-                  setSound(activated);
+                  if (activated) change({ ...preference, muted: false });
                   setSoundMessage(activated ? "" : "Sound is unavailable in this browser.");
                 }}>
                 {sound ? <Volume2 aria-hidden="true" /> : <VolumeX aria-hidden="true" />}
                 {sound ? "Sound on" : "Sound off"}
               </Button>
+              {permitted && <label className="flex min-h-11 items-center gap-2 text-xs">
+                <span className="sr-only">Personal volume</span>
+                <input type="range" className="w-20 accent-primary" min="0" max="100" value={preference.volume}
+                  onChange={event => {
+                    const value = event.currentTarget.valueAsNumber;
+                    if (!value) audio.current?.stop();
+                    change({ ...preference, volume: value });
+                  }} />
+                <span className="w-8 tabular-nums">{preference.volume}%</span>
+              </label>}
               <Button type="button" variant="outline" className="flash-control"
                 onClick={async () => {
                   try {
@@ -553,6 +632,7 @@ export function FlashStudentPlayer({ initial, startClock, leftDuringStart, saveR
             </DialogContent>
           </Dialog>
           {interruption && <p role="status" className="flash-control-status">{interruption}</p>}
+          {failed && <p role="status" className="flash-control-status">Sound changed here. Could not save it for next time.</p>}
           {(fullscreenMessage || soundMessage) && <p role="status" className="flash-control-status">{fullscreenMessage || soundMessage}</p>}
           {error && <div className="flash-recovery" role="alert">
             <p>{error}</p>
@@ -567,8 +647,14 @@ export function FlashStudentPlayer({ initial, startClock, leftDuringStart, saveR
             {answering ? (
               <div className="flash-writing">
                 <p className="flash-answer-clock">{Math.ceil(frame.remaining / 1000)}s to lock your answer</p>
-                <AnswerEntry key={frame.position} locked={q?.locked ?? true} disabled={busy || !!error}
-                  submit={(answer) => void sync({ position: frame.position, answer })} />
+                <AnswerEntry key={frame.position} locked={q?.locked === true}
+                  disabled={submittingPosition === frame.position || !!error}
+                  submit={(answer) => {
+                    if (submittingPosition === frame.position || interrupted.current || pendingAnswer.current || document.hidden) return;
+                    setSubmittingPosition(frame.position);
+                    if (audio.current) controller.submitted(audio.current, mix, volume, frame.position);
+                    void sync({ position: frame.position, answer });
+                  }} />
               </div>
             ) : (
               <div className="flash-number-bed">

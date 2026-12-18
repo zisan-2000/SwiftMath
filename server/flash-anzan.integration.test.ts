@@ -12,6 +12,7 @@ import {
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/lib/generated/prisma/client";
 import { PERMISSIONS, FLASH_STAFF_PERMISSIONS } from "@/lib/permissions";
+import { defaultSoundPolicy, soundPreset } from "@/lib/flash-sound";
 import { FLASH_MIN_DELIVERY_GAP_MS, flashWindows, type FlashSetInput } from "@/lib/flash-anzan";
 
 const ctx = vi.hoisted(() => ({ db: null as unknown as PrismaClient }));
@@ -903,6 +904,40 @@ describe.skipIf(!url)(
       expect((await answerAll(id)).answers.map((a) => a.correctAnswer)).toEqual(
         [8, 7],
       );
+    });
+    it("scopes sound policy to admins, persists personal volume and rejects forged settings", async () => {
+      const policy = structuredClone(defaultSoundPolicy);
+      policy.events.number.allowed = false;
+      policy.overrides.volume = false;
+      await expect(api.saveFlashSoundPolicy(teacher, policy)).rejects.toThrow(/admin/i);
+      await expect(api.saveFlashSoundPolicy(student, policy)).rejects.toThrow();
+      await expect(api.saveFlashSoundPolicy(admin, { ...policy, enabled: "yes" })).rejects.toThrow();
+      await api.saveFlashSoundPolicy(admin, policy);
+      expect(await api.flashSoundPolicy(teacher)).toEqual(policy);
+      expect(await api.flashSoundPolicy(foreign)).toEqual(defaultSoundPolicy);
+      await expect(api.saveFlashSet(teacher, { ...config, soundSettings: soundPreset(defaultSoundPolicy) })).rejects.toThrow(/permissions/);
+      await expect(api.saveFlashPreference(teacher, { muted: true, volume: 10 })).rejects.toThrow();
+      await expect(api.saveFlashPreference(student, { muted: false, volume: 150 })).rejects.toThrow();
+      await expect(api.saveFlashPreference(student, { muted: true, volume: 40, id: otherStudent.id })).rejects.toThrow();
+      await api.saveFlashPreference(student, { muted: true, volume: 40 });
+      const started = await api.startFlashAttempt(student, recipientId);
+      expect(started.initial?.personalSound).toEqual({ muted: true, volume: 40 });
+      expect(started.initial?.soundMix?.number.enabled).toBe(false);
+      expect((await db().user.findUniqueOrThrow({ where: { id: otherStudent.id } })).flashSoundPreference).toBeNull();
+    });
+    it("snapshots session choices and keeps previous assignments independent of later set edits", async () => {
+      const settings = soundPreset(defaultSoundPolicy, "Exam");
+      await api.saveFlashSet(teacher, { ...config, soundSettings: settings }, { id: setId, revision: 1, publish: true });
+      expect((await api.getFlashSet(teacher, setId)).soundSettings).toEqual(settings);
+      const assignment = await api.assignFlashSet(teacher, {
+        setId, levelId, groupId, opensAt: new Date(Date.now() - 60000).toISOString(), attemptLimit: 2,
+      });
+      const recipient = await db().flashAnzanAssignmentRecipient.findFirstOrThrow({ where: { assignmentId: assignment, studentId: otherStudent.id } });
+      const old = await api.startFlashAttempt(student, recipientId);
+      const exam = await api.startFlashAttempt(otherStudent, recipient.id);
+      expect(old.initial?.soundMix?.number.enabled).toBe(true);
+      expect(exam.initial?.soundMix?.number.enabled).toBe(false);
+      expect(exam.initial?.soundMix?.ready.enabled).toBe(true);
     });
     it("delivers only the opening sequence on fresh Start and never grants a replay permit", async () => {
       const first = await api.startFlashAttempt(student, recipientId),

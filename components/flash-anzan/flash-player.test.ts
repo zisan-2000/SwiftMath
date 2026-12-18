@@ -5,6 +5,7 @@ import { beforeEach, afterEach, describe, it, expect, vi } from "vitest";
 import { FlashPresentation } from "./flash-presentation";
 import { FlashStudentPlayer, PreparedFlashPlayer } from "./flash-student-player";
 import { studentFlashAudio } from "./flash-audio";
+import { defaultSoundPolicy, resolveMix, soundPreset } from "@/lib/flash-sound";
 import { FLASH_MIN_DELIVERY_GAP_MS, flashWindows, type FlashSetInput } from "@/lib/flash-anzan";
 import type { FlashStudentView } from "@/server/flash-anzan";
 
@@ -46,6 +47,7 @@ describe("Flash playback and student interruption UI", () => {
     alerts = [];
     window.history.replaceState(null, "", "/");
     vi.clearAllMocks();
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true }));
     vi.spyOn(performance, "now").mockImplementation(() => now);
     vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
       const id = ++nextId;
@@ -64,7 +66,7 @@ describe("Flash playback and student interruption UI", () => {
         createOscillator = () => {
           const alert: (typeof alerts)[number] = { startedAt: 0, pitches: [] };
           return {
-            frequency: { setValueAtTime(pitch: number) { alert.pitches.push(pitch); } },
+            frequency: { setValueAtTime(pitch: number) { alert.pitches.push(pitch); }, exponentialRampToValueAtTime() {} },
             connect() {},
             disconnect() {},
             start(time: number) {
@@ -472,13 +474,143 @@ describe("Flash playback and student interruption UI", () => {
     expect(container.querySelector(".flash-next-cue")).toBeNull();
     if (available) {
       expect(container.querySelector(".flash-number")?.textContent).toBe("-2");
-      expect(container.querySelector("input")).toBeNull();
+      expect(container.querySelector("input.flash-answer-input")).toBeNull();
       expect(actions.state).not.toHaveBeenCalledWith("attempt", "interrupt");
     } else {
       expect(actions.state).toHaveBeenCalledWith("attempt", "interrupt");
       expect(container.textContent).toContain("Attempt interrupted");
       expect(container.querySelector("input")).toBeNull();
     }
+  });
+  it.each([
+    ["teacher", 200], ["student", 200], ["teacher", 10000], ["student", 10000],
+  ] as const)("synchronizes each committed %s number exactly once at %i ms, including repeats and signs", async (role, interval) => {
+    const mix = resolveMix(defaultSoundPolicy, soundPreset(defaultSoundPolicy));
+    const exercise = { ...config, numberIntervalMs: interval, questions: [{ terms: [1, 1, -1] }] };
+    const view = { ...initial(), soundMix: mix, windows: flashWindows(exercise),
+      question: { position: 0, terms: exercise.questions[0].terms, locked: false } };
+    if (role === "teacher") {
+      await act(async () => root.render(createElement(FlashPresentation, { set: exercise, mix, onExit: () => {} })));
+      await click("Start presentation");
+    } else {
+      await act(async () => root.render(createElement(FlashStudentPlayer, { initial: view, startClock: { clock: 0, elapsed: 0 } })));
+    }
+    const second = 3000 + interval, last = second + interval;
+    const gap = interval === 200 ? 70 : 110;
+    for (const time of [2200, 2400, 3000, 3030, second - gap, second, second + 30, last - gap, last, last + 30]) {
+      await tick(time);
+      if (time === second - gap || time === last - gap) expect(container.querySelector("[data-number-gap]")).toBeTruthy();
+      if ([3000, second, last].includes(time)) {
+        expect(container.querySelector(".flash-number")?.textContent).toBe(time === last ? "-1" : "+1");
+        expect(alerts.at(-1)).toMatchObject({ startedAt: time, scheduledEnd: time + 40, pitches: [650] });
+      }
+    }
+    expect(alerts.map(item => item.startedAt)).toEqual([2200, 3000, second, last]);
+    if (role === "teacher") {
+      await click("Pause");
+      expect(alerts.at(-1)?.canceledAt).toBe(last + 30);
+      await tick(last + 300);
+      await click("Resume");
+      await tick(last + 320);
+      expect(alerts).toHaveLength(4);
+      await click("Replay");
+      await tick(last + 2520);
+      await tick(last + 3320);
+      expect(alerts.at(-1)).toMatchObject({ startedAt: last + 3320, pitches: [650] });
+    }
+  });
+  it.each([-1, 0, null])("retains an explicit %s lock while playback confirmation is pending", async answer => {
+    let resolve!: (value: unknown) => void;
+    actions.state.mockReturnValueOnce(new Promise(r => { resolve = r; }));
+    const view = initial();
+    await act(async () => root.render(createElement(FlashStudentPlayer, {
+      initial: view, startClock: { clock: 0, elapsed: 0 },
+    })));
+    for (const time of [3000, 4600, 6200, 7800, 9400]) await tick(time);
+    const input = container.querySelector<HTMLInputElement>(".flash-answer-input")!;
+    expect(input.disabled).toBe(false);
+    if (answer !== null) {
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, String(answer));
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    }
+    await click("Lock answer");
+    expect(input.disabled).toBe(true);
+    expect(actions.state).toHaveBeenCalledTimes(1);
+    await tick(10350);
+    await act(async () => resolve({ ok: true, value: { ...view, serverNow: 9400, serverReceivedAt: 9400 } }));
+    expect(actions.state).toHaveBeenCalledTimes(2);
+    expect(actions.state).toHaveBeenLastCalledWith("attempt", { position: 0, answer });
+  });
+  it.each(["failure", "expired", "locked", "exit"])("does not dispatch a pending answer after %s", async outcome => {
+    let resolve!: (value: unknown) => void;
+    actions.state.mockReturnValueOnce(new Promise(r => { resolve = r; }));
+    const view = initial();
+    await act(async () => root.render(createElement(FlashStudentPlayer, {
+      initial: view, startClock: { clock: 0, elapsed: 0 },
+    })));
+    for (const time of [3000, 4600, 6200, 7800, 9400]) await tick(time);
+    await click("Lock answer");
+    if (outcome === "expired") await tick(19400);
+    if (outcome === "exit") await act(async () => { window.dispatchEvent(new Event("pagehide")); });
+    await act(async () => resolve(outcome === "failure" ? { ok: false, error: "Offline" } : {
+      ok: true, value: { ...view, serverNow: 9500, serverReceivedAt: 9500,
+        question: { ...view.question, locked: outcome === "locked" } },
+    }));
+    if (outcome === "failure") await click("Retry saved state");
+    expect(actions.state.mock.calls.some(([, command]) => typeof command === "object")).toBe(false);
+  });
+  it("uses a fresh server mute when a prepared tab has an older unmuted preference", async () => {
+    actions.start.mockResolvedValueOnce({ ok: true, value: { id: "attempt", fresh: true,
+      initial: { ...initial(), personalSound: { muted: true, volume: 25 } } } });
+    await act(async () => root.render(createElement(PreparedFlashPlayer, {
+      recipientId: "recipient", name: config.name, unavailable: false, preference: { muted: false, volume: 80 },
+    })));
+    await click("Start practice");
+    await tick(2200);
+    expect(alerts).toHaveLength(0);
+    expect(container.textContent).toContain("Sound off");
+    expect(container.querySelector<HTMLInputElement>('input[type="range"]')?.value).toBe("25");
+  });
+  it("reconciles a lost lock response without replaying numbers or sending another answer", async () => {
+    const mix = resolveMix(defaultSoundPolicy, soundPreset(defaultSoundPolicy, "Fun"));
+    const view = { ...initial(), soundMix: mix };
+    const current = () => ({ ...view, serverNow: now, serverReceivedAt: now });
+    actions.state.mockImplementationOnce(async () => ({ ok: true, value: current() }))
+      .mockRejectedValueOnce(new Error("Lost response"))
+      .mockImplementationOnce(async () => ({ ok: true, value: {
+        ...current(), question: { ...view.question, locked: true },
+      } }));
+    await act(async () => root.render(createElement(FlashStudentPlayer, {
+      initial: view, startClock: { clock: 0, elapsed: 0 },
+    })));
+    for (const time of [2200, 3000, 4600, 6200, 7800, 9400, 9600]) await tick(time);
+    await click("Lock answer");
+    expect(container.textContent).toContain("connection was interrupted");
+    await tick(10200);
+    await click("Retry saved state");
+    expect(container.textContent).toContain("Answer locked");
+    expect(actions.state.mock.calls.filter(([, command]) => typeof command === "object")).toHaveLength(1);
+    expect(alerts.filter(item => item.pitches[0] === 650)).toHaveLength(4);
+    expect(alerts.filter(item => item.pitches[0] === 720)).toHaveLength(1);
+    expect(alerts.filter(item => item.pitches[0] === 554)).toHaveLength(1);
+  });
+  it("only cues graded correctness after the server releases EACH feedback", async () => {
+    const mix = resolveMix(defaultSoundPolicy, soundPreset(defaultSoundPolicy, "Fun"));
+    const view = { ...initial(), soundMix: mix, answerMode: "EACH" as const };
+    await act(async () => root.render(createElement(FlashStudentPlayer, { initial: view, startClock: { clock: 0, elapsed: 0 } })));
+    for (const time of [1000, 2000, 2200, 3000, 4600, 6200, 7800, 9400, 9600]) await tick(time);
+    expect(alerts.filter(item => item.pitches[0] === 523)).toHaveLength(0);
+    actions.state.mockResolvedValueOnce({ ok: true, value: {
+      ...view, serverNow: 9600, serverReceivedAt: 9600,
+      answers: [{ position: 0, correctAnswer: 8, studentAnswer: 8, isCorrect: true }],
+    } });
+    await click("Lock answer");
+    await tick(9700);
+    await tick(10000);
+    expect(alerts.filter(item => item.pitches[0] === 720)).toHaveLength(1);
+    expect(alerts.filter(item => item.pitches[0] === 523)).toHaveLength(1);
   });
   it("student can mute immediately and enabling sound late does not start an alert during playback", async () => {
     await act(async () => root.render(createElement(FlashStudentPlayer, {
@@ -494,6 +626,21 @@ describe("Flash playback and student interruption UI", () => {
     await tick(3000);
     expect(container.querySelector(".flash-number")?.textContent).toBe("+4");
     expect(alerts).toHaveLength(0);
+  });
+  it("keeps END verdicts silent even if a response unexpectedly contains feedback", async () => {
+    const mix = resolveMix(defaultSoundPolicy, soundPreset(defaultSoundPolicy, "Fun"));
+    const view = { ...initial(), soundMix: mix, answerMode: "END" as const };
+    actions.state.mockImplementation(async () => ({ ok: true, value: {
+      ...view, serverNow: now, serverReceivedAt: now,
+      answers: [{ position: 0, studentAnswer: 8, isCorrect: true, correctAnswer: 8 }],
+    } }));
+    await act(async () => root.render(createElement(FlashStudentPlayer, {
+      initial: view, startClock: { clock: 0, elapsed: 0 },
+    })));
+    for (const time of [2200, 3000, 4600, 6200, 7800, 9400, 9900]) await tick(time);
+    expect(container.querySelector(".flash-answer-input")).toBeTruthy();
+    expect(container.querySelector(".flash-revealed-answer")).toBeNull();
+    expect(alerts.filter(item => item.pitches[0] === 523)).toHaveLength(0);
   });
   it("preparation and duplicate clicks preserve one Start and render the first round without route or initial sync", async () => {
     let resolve!: (value: unknown) => void;

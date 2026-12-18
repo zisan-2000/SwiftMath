@@ -12,6 +12,8 @@ import {
   type FlashTiming,
 } from "@/lib/flash-anzan";
 import { FlashPresentation } from "@/components/flash-anzan/flash-presentation";
+import { SessionSoundSettings } from "./flash-sound-settings";
+import { resolveMix, soundPreset, type SoundSession, type SoundPolicy } from "@/lib/flash-sound";
 
 type Row = {
   key: number;
@@ -22,11 +24,15 @@ type Row = {
 };
 export function FlashStudio({
   initial,
+  policy,
+  initialSound,
   id,
   revision,
   base,
 }: {
   initial?: FlashSetInput;
+  policy: SoundPolicy;
+  initialSound?: SoundSession | null;
   id?: string;
   revision?: number;
   base: string;
@@ -43,7 +49,7 @@ export function FlashStudio({
   const [mode, setMode] = useState<"EACH" | "END">(
     initial?.answerMode ?? "END",
   );
-  const [sound, setSound] = useState(initial?.soundEnabled ?? true);
+  const [sound, setSound] = useState(() => initialSound === undefined ? soundPreset(policy) : initialSound);
   const [rows, setRows] = useState<Row[]>(
     () =>
       initial?.questions.map((q, i) => ({
@@ -74,7 +80,7 @@ export function FlashStudio({
       ...timing,
       name,
       answerMode: mode,
-      soundEnabled: sound,
+      soundEnabled: sound ? true : initial?.soundEnabled ?? true,
       questions: rows.map(({ text, ...q }) => ({
         ...q,
         terms: parseFlashSequence(text),
@@ -99,7 +105,7 @@ export function FlashStudio({
     setError("");
     setMessage("");
     try {
-      const input = config();
+      const input = { ...config(), ...(sound && { soundSettings: sound }) };
       saveLock.current = true;
       startTransition(async () => {
         try {
@@ -135,7 +141,7 @@ export function FlashStudio({
     }
   }
   if (preview)
-    return <FlashPresentation set={preview} onExit={() => setPreview(null)} />;
+    return <FlashPresentation set={preview} mix={resolveMix(policy, sound, preview.soundEnabled)} onExit={() => setPreview(null)} />;
   return (
     <fieldset disabled={pending} className="min-w-0 border-0 p-0">
       <div className="flash-studio space-y-6" onChange={() => setDirty(true)}>
@@ -212,15 +218,11 @@ export function FlashStudio({
                 <option value="EACH">After each locked answer</option>
               </select>
             </label>
-            <label className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                checked={sound}
-                onChange={(e) => setSound(e.target.checked)}
-              />{" "}
-              Beep at question start
-            </label>
           </div>
+          <SessionSoundSettings policy={policy} session={sound} change={settings => {
+            setSound(settings);
+            setDirty(true);
+          }} />
         </section>
         <section className="space-y-3" aria-label="Questions">
           {rows.map((row, index) => {

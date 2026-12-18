@@ -7,6 +7,7 @@ import {
   assignFlashSet,
   approveFlashPromotion,
   saveFlashLevel,
+  saveFlashSoundPolicy,
   saveFlashSet,
   setFlashAssignmentStatus,
   startFlashAttempt,
@@ -43,6 +44,9 @@ export async function saveSetAction(
   options: { id?: string; revision?: number; publish?: boolean },
 ) {
   return perform((user) => saveFlashSet(user, input, options));
+}
+export async function saveSoundPolicyAction(input: unknown) {
+  return perform(user => saveFlashSoundPolicy(user, input));
 }
 export async function assignAction(input: FlashAssignmentInput) {
   return perform((user) => assignFlashSet(user, input));
