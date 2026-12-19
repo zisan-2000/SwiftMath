@@ -1,6 +1,7 @@
-export type BeadMood = "greeting" | "thinking" | "encouraging" | "complete" | "level-up";
+export type BeadMood = "greeting" | "teaching" | "thinking" | "encouraging" | "complete" | "level-up";
 
 const tips: Record<BeadMood, string> = {
+  teaching: "Watch the beads move toward the beam.",
   greeting: "Start with one practice set. Take your time with each question.",
   thinking: "Read the instructions first. Focus on one question at a time.",
   encouraging: "It’s okay to pause and ask your teacher about your next step.",
@@ -9,6 +10,7 @@ const tips: Record<BeadMood, string> = {
 };
 
 const faces: Record<BeadMood, string> = {
+  teaching: "M26 39q3-3 6 0m16 0v3m-12 2a3 3 0 1 0 6 0z",
   greeting: "M29 39v3m20-3v3m-14 1q4 5 8 0",
   thinking: "M29 38v3m20 1v3m-14-1h6",
   encouraging: "M28 41q2-3 5 0m12 0q3-3 5 0m-15 2q4 4 8 0",
@@ -17,12 +19,9 @@ const faces: Record<BeadMood, string> = {
 };
 
 /** Bead's tip opens on demand, without a timer or blocking the learning action. */
-export function BeadMascot({ mood }: { mood: BeadMood }) {
+export function BeadMascot({ mood, illustration = false }: { mood: BeadMood; illustration?: boolean }) {
   const happy = mood === "complete" || mood === "level-up";
-  return (
-    <details className="v6-bead" data-mood={mood}>
-      <summary aria-label="Learning tip from Bead">
-        <svg viewBox="0 0 88 80" aria-hidden="true" fill="none">
+  const art = <svg viewBox="0 0 88 80" aria-hidden="true" fill="none">
           {happy && <path className="v6-bead-spark" d="M75 6v14m-7-7h14M12 8v8M8 12h8" strokeWidth="2" strokeLinecap="round" />}
           <g className="v6-bead-body">
             <path d="M24 64v7m30-7v7" stroke="var(--v6-mascot-body)" strokeWidth="4.5" strokeLinecap="round" />
@@ -35,7 +34,12 @@ export function BeadMascot({ mood }: { mood: BeadMood }) {
             <circle cx="56" cy="45" r="2.5" fill="var(--v6-bead-cheek)" />
             <path d={faces[mood]} stroke="var(--v6-mascot-ink)" strokeWidth="2.35" strokeLinecap="round" />
           </g>
-        </svg>
+        </svg>;
+  if (illustration) return art;
+  return (
+    <details className="v6-bead" data-mood={mood}>
+      <summary aria-label="Learning tip from Bead">
+        {art}
       </summary>
       <p><strong>Bead</strong>{tips[mood]}</p>
     </details>

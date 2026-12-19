@@ -23,12 +23,13 @@ export const metadata: Metadata = {
 export default async function AdminSettingsPage() {
   const { admin, institute: branding } = await loadAdminPageContext();
 
-  const [institute, activeVersion, history, canBrand, canPublish] = await Promise.all([
+  const [institute, activeVersion, history, canBrand, canPublish, canConfigure] = await Promise.all([
     getInstituteBranding(admin),
     getActiveCurriculumVersion(admin.instituteId),
     listCurriculumVersions(admin),
     can(admin, PERMISSIONS.INSTITUTE_BRANDING),
     can(admin, PERMISSIONS.CURRICULUM_PUBLISH),
+    can(admin, PERMISSIONS.INSTITUTE_SETTINGS),
   ]);
 
   if (!institute || !activeVersion) {
@@ -46,6 +47,7 @@ export default async function AdminSettingsPage() {
         <Button asChild variant="outline"><a href="#institute-branding">Branding</a></Button>
         <Button asChild variant="outline"><a href="#curriculum-generation">Curriculum</a></Button>
         <Button asChild variant="outline"><a href="#install-and-share">Install &amp; share</a></Button>
+        {canConfigure && <Button asChild variant="outline"><a href="/admin/smart-coach">Smart Abacus Coach</a></Button>}
       </nav>
       <div className="admin-settings-grid grid items-start gap-4 xl:grid-cols-2">
       <Card id="institute-branding" className="min-w-0 scroll-mt-24">

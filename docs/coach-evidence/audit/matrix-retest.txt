@@ -1,0 +1,23 @@
+home 320 0 0 false
+home 360 0 0 false
+home 375 0 0 false
+home 390 0 0 false
+home 414 0 0 false
+home 768 0 0 false
+home 1024 0 0 false
+home 1440 0 0 false
+home 740 0 0 false
+board 320 0 48 false
+board 360 0 48 false
+board 375 0 49.78125 false
+board 390 0 49.78125 false
+board 414 0 49.78125 false
+board 768 0 53.171844482421875 false
+board 1024 0 53.171844482421875 false
+board 1440 0 56.687469482421875 false
+board 740 0 48 false
+159.0.8154.59 { p95: 18, max: 20.400000005960464, fps: 60.010911074740875 }
+flash-anzan 200
+homework 200
+practice 200
+ranking 200

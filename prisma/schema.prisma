@@ -152,6 +152,7 @@ enum HomeworkSubmissionStatus {
 
 /// An institute is the top-level tenant. SEFT is the only active one in Phase 1.
 model Institute {
+  coachPolicy Json?
   flashSoundPolicy Json?
   flashSets FlashAnzanSet[]
   flashAssignments FlashAnzanAssignment[]
@@ -237,6 +238,9 @@ model CurriculumVersion {
 // ---------------------------------------------------------------------------
 
 model User {
+  coachRuns CoachRun[]
+  coachGuidance CoachGuidance[]
+  coachPass CoachPass?
   flashSoundPreference Json?
   flashSets FlashAnzanSet[] @relation("FlashCreator")
   flashAssignments FlashAnzanAssignment[] @relation("FlashAssigner")
@@ -1475,4 +1479,52 @@ model FlashAnzanEvent {
   createdAt DateTime @default(now())
   @@index([instituteId, createdAt])
   @@map("flash_anzan_event")
+}
+
+model CoachRun {
+  id String @id @default(uuid())
+  studentId String
+  instituteId String
+  student User @relation(fields: [studentId,instituteId],references: [id,instituteId],onDelete: Cascade, onUpdate: Restrict)
+  lesson String
+  version Int
+  variant Int
+  startedAt DateTime @default(now())
+  completedAt DateTime?
+  evidence Json?
+
+  @@index([instituteId, studentId, lesson, version, completedAt])
+  @@map("coach_run")
+}
+
+model CoachGuidance {
+  studentId String
+  instituteId String
+  student User @relation(fields: [studentId,instituteId],references: [id,instituteId],onDelete: Cascade, onUpdate: Restrict)
+  lesson String
+  version Int
+  assignedAt DateTime?
+  physicalAt DateTime?
+  physicalBy String?
+  note String
+  teacherId String
+  updatedAt DateTime @updatedAt
+
+  @@id([studentId,instituteId,lesson,version])
+  @@map("coach_guidance")
+}
+
+/// A staff-verified relationship. Only the digest of the current credential is stored.
+model CoachPass {
+  studentId String
+  instituteId String
+  student User @relation(fields: [studentId,instituteId],references: [id,instituteId],onDelete: Cascade, onUpdate: Restrict)
+  digest String @unique
+  verifiedBy String
+  verifiedAt DateTime @default(now())
+  redeemed Boolean @default(false)
+  expiresAt DateTime
+
+  @@id([studentId,instituteId])
+  @@map("coach_pass")
 }

@@ -1,0 +1,161 @@
+Vitest / PostgreSQL / Flash HTTP / build
+
+--- unit ---
+ Test Files  103 passed | 7 skipped (110)
+      Tests  722 passed | 136 skipped (858)
+   Start at  13:33:59
+   Duration  109.74s (transform 17.34s, setup 0ms, import 63.64s, tests 26.76s, environment 122.13s)
+
+--- student-practice ---
+Additive upload migration preserved historical submission fingerprint.
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  13:21:53
+   Duration  5.69s (transform 1.74s, setup 0ms, import 3.17s, tests 1.88s, environment 0ms)
+
+--- class-performance ---
+Additive upload migration preserved historical submission fingerprint.
+ Test Files  1 passed (1)
+      Tests  15 passed (15)
+   Start at  13:22:06
+   Duration  5.41s (transform 908ms, setup 0ms, import 1.24s, tests 3.19s, environment 0ms)
+
+--- reports ---
+Additive upload migration preserved historical submission fingerprint.
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+   Start at  13:22:19
+   Duration  12.19s (transform 1.10s, setup 0ms, import 1.42s, tests 8.99s, environment 1ms)
+
+--- homework-uploads ---
+Additive upload migration preserved historical submission fingerprint.
+ Test Files  1 passed (1)
+      Tests  31 passed (31)
+   Start at  13:23:03
+   Duration  9.56s (transform 1.20s, setup 0ms, import 1.71s, tests 6.04s, environment 0ms)
+
+--- group-assignments ---
+Additive upload migration preserved historical submission fingerprint.
+ Test Files  1 passed (1)
+      Tests  22 passed (22)
+   Start at  13:22:40
+   Duration  12.24s (transform 1.75s, setup 0ms, import 1.64s, tests 9.29s, environment 0ms)
+
+--- flash-anzan ---
+Additive upload migration preserved historical submission fingerprint.
+ Test Files  1 passed (1)
+      Tests  49 passed (49)
+   Start at  13:23:18
+   Duration  14.02s (transform 1.02s, setup 0ms, import 769ms, tests 12.83s, environment 0ms)
+
+--- check-db ---
+Additive upload migration preserved historical submission fingerprint.
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  13:37:06
+   Duration  7.03s (transform 1.45s, setup 0ms, import 2.67s, tests 3.18s, environment 0ms)
+
+--- latest-unit ---
+ Test Files  4 passed (4)
+      Tests  20 passed (20)
+   Start at  13:37:21
+   Duration  23.58s (transform 4.66s, setup 0ms, import 9.57s, tests 1.82s, environment 18.35s)
+
+--- route ---
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  13:40:01
+   Duration  1.83s (transform 154ms, setup 0ms, import 437ms, tests 44ms, environment 0ms)
+
+--- http ---
+PASS Sign in teacher
+PASS Sign in student
+PASS Sign in outsider
+PASS Sign in foreign
+PASS Teacher workspace loads
+PASS Create independent level
+PASS Create next independent level
+PASS Publish +8 / +7 set through authenticated Server Action
+PASS Presentation loads and creates no attempt
+PASS Presentation has no student attempts
+PASS Unassigned teacher cannot assign
+PASS Foreign institute cannot assign
+PASS Group assignment succeeds
+PASS Student sees assigned set
+PASS Preparation advertises the effective delivery gap
+PASS Student workspace does not contain answer keys
+PASS Student can prepare without receiving sequences or answer keys
+PASS Foreign student cannot prepare another student's attempt
+PASS Loading preparation does not consume an attempt
+PASS Start attempt 1
+PASS Fresh Start returns the first sequence and no answer keys
+PASS No correct answer keys while active
+PASS Duplicate Start reuses attempt without replay permit
+PASS Graded timing adds a gap only between rounds
+PASS Effective minimum gap and deadline are persisted
+PASS Upcoming Flash sequence is private before its release
+PASS Attempt 1 question 1 has a playback token
+PASS Attempt 1 question 1 locks
+PASS Early answer lock does not release the next sequence
+PASS Upcoming Flash sequence returns only the authorized terms
+PASS State and direct read agree after answer close
+PASS Foreign user cannot preload Flash sequence
+PASS Attempt 1 question 2 has a playback token
+PASS Attempt 1 question 2 locks
+PASS Attempt 1 saved 100%
+PASS Terminal attempt cannot reopen a playback sequence
+PASS Student result page loads
+PASS Foreign user cannot access student result
+PASS Start attempt 2
+PASS Fresh Start returns the first sequence and no answer keys
+PASS No correct answer keys while active
+PASS Duplicate Start reuses attempt without replay permit
+PASS Attempt 2 question 1 has a playback token
+PASS Attempt 2 question 1 locks
+PASS Attempt 2 question 2 has a playback token
+PASS Attempt 2 question 2 locks
+PASS Attempt 2 saved 100%
+PASS Student result page loads
+PASS Foreign user cannot access student result
+PASS Only Flash level advances
+PASS Academic and practice fields untouched
+PASS Exactly one promotion
+PASS Teacher sees saved result
+PASS Anonymous Flash route redirects
+PASS Existing /teacher loads
+PASS Existing /teacher/groups loads
+PASS Existing /teacher/homework loads
+PASS Existing /teacher/exams loads
+PASS Existing /teacher/reports loads
+PASS Existing /student loads
+PASS Existing /student/practice loads
+PASS Existing /student/homework loads
+PASS Existing /student/ranking loads
+PASS Flag off blocks Flash routes
+PASS Flag off hides Flash dashboard entry
+PASS Flag off blocks Flash Server Actions
+
+--- verified-build ---
+✓ Compiled successfully in 73s
+  Finished TypeScript in 57s ...
+├ ƒ /admin/smart-coach
+├ ƒ /coach-demo
+├ ƒ /guardian
+├ ƒ /guardian/session
+├ ƒ /student/smart-coach
+├ ƒ /teacher/smart-coach
+Sharp Linux trace check skipped on this OS; Linux x64 verification is required before release.
+
+--- lint ---
+  10:3  warning  'error' is defined but never used  @typescript-eslint/no-unused-vars
+components\student\global-ranking-filters.tsx
+  6:3  warning  'DEFAULT_GLOBAL_RANKING_STEP' is defined but never used  @typescript-eslint/no-unused-vars
+components\ui\dropdown-menu.tsx
+  5:10  warning  'Check' is defined but never used         @typescript-eslint/no-unused-vars
+  5:17  warning  'ChevronRight' is defined but never used  @typescript-eslint/no-unused-vars
+  5:31  warning  'Circle' is defined but never used        @typescript-eslint/no-unused-vars
+  9:3  warning  'DEFAULT_STARTER_LEVELS' is defined but never used  @typescript-eslint/no-unused-vars
+✖ 6 problems (0 errors, 6 warnings)
+
+TypeScript --noEmit (finaltypes.log) exit 0. Route and scoped ESLint exit 0. Full lint exit 0. Windows Next build exit 0.
+HTTP checks 67/67, sourceUnchanged=true.

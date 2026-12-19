@@ -19,7 +19,7 @@ export function secureRuntimeCaching(
         (pathname === "/manifest.webmanifest" ||
           pathname.startsWith("/api/") ||
           pathname.startsWith("/_next/data/") ||
-          /^\/(student|account)(?:\/|$)/.test(pathname) ||
+          /^\/(student|account|guardian)(?:\/|$)/.test(pathname) ||
           isStaffWorkspacePage(pathname)),
       handler: new NetworkOnly(),
     },

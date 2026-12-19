@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { CoachEntry } from "@/components/smart-coach/entry";
 import Link from "next/link";
 import { LockKeyhole, Play } from "lucide-react";
 import { StartExamButton } from "@/components/student/start-exam-button";
@@ -209,6 +210,7 @@ export default async function StudentDashboardPage({
       title="Home"
     >
       <StudentDashboard
+        coach={institute?.coachEnabled && await can(user, PERMISSIONS.COACH_LEARN) ? <CoachEntry studentId={user.id} instituteId={user.instituteId} /> : null}
         studentName={user.name}
         academicLevel={profile?.academicLevel?.name ?? null}
         currentLevel={profile?.currentLevel?.name ?? null}

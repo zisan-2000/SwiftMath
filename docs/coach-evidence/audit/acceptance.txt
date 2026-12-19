@@ -1,0 +1,78 @@
+
+--- end-closeout ---
+after-student 21 293100 1667.800000011921
+home 22 310876 143.30000001192093
+axe [data-smart-coach] []
+axe dialog []
+voices 0
+volume restored 46
+lesson/recovery ok
+after-teacher 20 416300 1178.699999988079
+axe main []
+teacher ok
+axe main []
+axe main []
+guardian ok
+disabled response 200
+admin ok
+
+--- end-extra ---
+speech simulated 6 2
+back, mute, recovery, tone ok
+student role, anonymous denied
+
+--- latest-verifyagain ---
+guardian first open 1 7
+axe main []
+reuse blocked
+closed 1
+guardian first open 2 7
+closed 2
+guardian first open 3 7
+closed 3
+guardian first open 4 7
+closed 4
+guardian first open 5 14
+closed 5
+guardian first open 6 7
+closed 6
+guardian first open 7 7
+closed 7
+guardian first open 8 7
+closed 8
+axe [data-smart-coach] []
+axe dialog []
+200% 320px overflow 0
+
+--- stable ---
+guardian first open 1 7
+axe main []
+reuse blocked
+closed 1
+guardian first open 2 7
+closed 2
+guardian first open 3 7
+closed 3
+guardian first open 4 7
+closed 4
+guardian first open 5 7
+closed 5
+axe [data-smart-coach] []
+axe dialog []
+200% 320px overflow 0
+
+--- 3651 ---
+/login?redirect=/student/smart-coach 200
+Aisha fresh, 6 locked, updated welcome
+Chitra badges, 4-month practice history, 14 stars, 140 XP
+/student 200
+/teacher/smart-coach 200
+Teacher access + readiness OK
+/admin/smart-coach 200
+admin day one, week four and 5/10 minutes OK
+/guardian 200
+weekly 14/15 OK
+Guardian verified 7 skills
+/coach-demo 200
+local bn voices 0
+Demo interactive OK

@@ -1,3 +1,4 @@
+import { TeacherWorkspaceLink } from "@/components/teacher/v7/workspace";
 import type { Metadata } from "next";
 import { can } from "@/server/permissions";
 import { FLASH_STAFF_PERMISSIONS, PERMISSIONS } from "@/lib/permissions";
@@ -68,6 +69,7 @@ export default async function TeacherDashboardPage() {
       title="Teaching desk"
       subtitle={`Welcome, ${teacher.name.trim().split(/\s+/)[0] || "teacher"}`}
     >
+      {institute?.coachEnabled && viewAnalytics && <TeacherWorkspaceLink href="/teacher/smart-coach" title="Smart Coach insights" detail="Learning progress and revision" />}
       <TeacherDashboard
         groups={groups}
         studentCount={studentCount}

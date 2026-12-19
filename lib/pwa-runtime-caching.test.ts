@@ -21,6 +21,8 @@ describe("secureRuntimeCaching", () => {
       sameOrigin: boolean;
     }) => boolean;
     for (const path of [
+      "/guardian?_rsc=next",
+      "/student/smart-coach",
       "/student/flash-anzan",
       "/student/flash-anzan/attempt?_rsc=next",
       "/teacher/flash-anzan",

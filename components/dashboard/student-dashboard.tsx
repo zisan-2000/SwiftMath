@@ -23,6 +23,7 @@ export interface StudentDashboardProps {
   gamification: StudentGamificationSummary;
   rank: { rank: number | null; totalQualified: number };
   classPerformance: StudentClassPerformanceHistory;
+  coach?: ReactNode;
   nextAction: ReactNode;
   actionTone?: "exam" | "practice" | "waiting";
   practiceLocked?: boolean;
@@ -215,6 +216,7 @@ export function StudentDashboard({
   gamification,
   rank,
   classPerformance,
+  coach,
   nextAction,
   actionTone = "practice",
   practiceLocked = false,
@@ -253,6 +255,7 @@ export function StudentDashboard({
         </section>
         <HomeworkSummary items={homework} />
       </div>
+      {coach}
       <DailyMission resultId={missionResult?.id ?? null} canPractise={canWorkOnMission} />
       <div className="atelier-dashboard-insights">
         <PracticeSummary practice={practice} rank={rank} />

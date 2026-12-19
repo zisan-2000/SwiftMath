@@ -6,6 +6,7 @@ export const PERMISSIONS = {
   FLASH_PRESENT: "flash_anzan:present",
   FLASH_REPORT: "flash_anzan:report",
   FLASH_LEVEL_MANAGE: "flash_anzan:level_manage",
+  COACH_LEARN: "coach:learn",
   FLASH_START: "flash_anzan:start",
   FLASH_SUBMIT: "flash_anzan:submit",
   TEACHER_CREATE: "teacher:create",
@@ -77,6 +78,7 @@ export const PERMISSION_METADATA = {
   [PERMISSIONS.FLASH_PRESENT]: { label: "Present Flash Anzan", description: "Play classroom presentations without student attempts.", domain: "Flash Anzan", scope: "institute", assignableTo: [Role.ADMIN, Role.TEACHER] },
   [PERMISSIONS.FLASH_REPORT]: { label: "View Flash Anzan results", description: "View authorized assignment results and independent progress.", domain: "Flash Anzan", scope: "institute", assignableTo: [Role.ADMIN, Role.TEACHER] },
   [PERMISSIONS.FLASH_LEVEL_MANAGE]: { label: "Manage Flash Anzan levels", description: "Configure independent progression and approve eligible promotions.", domain: "Flash Anzan", scope: "institute", assignableTo: [Role.ADMIN, Role.TEACHER] },
+  [PERMISSIONS.COACH_LEARN]: { label: "Learn with Smart Coach", description: "Open lessons and submit your own learning evidence.", domain: "Smart Coach", scope: "institute", assignableTo: [Role.STUDENT] },
   [PERMISSIONS.FLASH_START]: { label: "Start Flash Anzan", description: "Start your assigned Flash Anzan attempts.", domain: "Flash Anzan", scope: "institute", assignableTo: [Role.STUDENT] },
   [PERMISSIONS.FLASH_SUBMIT]: { label: "Submit Flash Anzan", description: "Lock your own answers and view your Flash Anzan history.", domain: "Flash Anzan", scope: "institute", assignableTo: [Role.STUDENT] },
   [PERMISSIONS.REPORT_VIEW]: {
@@ -387,6 +389,7 @@ export function permissionsByScope(scope: PermissionScope): Permission[] {
  * students, they do not practise or sit exams themselves (see G6).
  */
 export const STUDENT_SELF_SERVICE_PERMISSIONS = [
+  PERMISSIONS.COACH_LEARN,
   PERMISSIONS.FLASH_START,
   PERMISSIONS.FLASH_SUBMIT,
   PERMISSIONS.STUDENT_PRACTICE_START,
